@@ -60,6 +60,11 @@ export async function apiRequest(endpoint, options = {}) {
     ...(!isFormData && body !== undefined && body !== null ? { 'Content-Type': 'application/json' } : {}),
     ...customHeaders,
   };
+  // const savedToken = localStorage.getItem('gcrm_token');
+  // const isMockToken = !savedToken || savedToken === 'gcrm-mock-jwt-token' || savedToken.startsWith('token-');
+  // const token = isMockToken
+  //   ? (import.meta.env.VITE_API_TOKEN || TEMPORARY_API_TOKEN)
+  //   : savedToken;
 
   const response = await fetch(url, {
     method,

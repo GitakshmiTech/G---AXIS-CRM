@@ -2,8 +2,8 @@
 //    IMPORTS AND DEPENDENCIES
 //    React primitives, Lucide icons, router navigation, and subcomponents
 //==================================================================================================================
-import { memo, useState, useRef, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { memo, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { ChevronDown, PenLine } from 'lucide-react';
 import { SidebarTrigger } from '../sidebar/Sidebar';
@@ -14,6 +14,7 @@ import { LogoutConfirmationModal } from '../modals/LogoutConfirmationModal';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { logout } from '../../../store/slices/authSlice';
 import { USER_ROLES, resolveCrmPanelRole } from '../../../constants/authConstants';
+import { useMemo } from 'react';
 
 // Re-export common components for consumers
 export { NotificationBell, GlobalSearch };
@@ -31,7 +32,6 @@ export const ProfileCapsule = memo(({
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const dispatch = useDispatch();
   const auth = useSelector((state) => state.auth);
 
@@ -53,7 +53,7 @@ export const ProfileCapsule = memo(({
     if (onProfileClick) {
       onProfileClick();
     } else {
-      navigate(profilePath);
+      navigate('/profile');
     }
   };
 
@@ -104,7 +104,7 @@ export const ProfileCapsule = memo(({
         {/* Dropdown Menu directly under Profile (Matching Figma 100%) */}
         {isOpen && (
           <div
-            className="absolute left-0 right-0 top-full mt-1.5 w-full bg-white-100 rounded-[10px] border border-stroke overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100"
+            className="absolute right-0 top-full mt-1.5 w-40 min-w-[150px] bg-white-100 rounded-[10px] border border-stroke overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100"
           >
             {/* Edit Profile Action */}
             <button
@@ -114,7 +114,7 @@ export const ProfileCapsule = memo(({
               title="Edit Profile"
             >
               <PenLine size={16} className="text-primary shrink-0" />
-              <span>Edit Profile</span>
+              <span className="whitespace-nowrap">Edit Profile</span>
             </button>
 
             {/* Logout Action */}
@@ -125,7 +125,7 @@ export const ProfileCapsule = memo(({
               title="Logout"
             >
               <LogoutIcon size={16} className="text-alert shrink-0" />
-              <span>Logout</span>
+              <span className="whitespace-nowrap">Logout</span>
             </button>
           </div>
         )}

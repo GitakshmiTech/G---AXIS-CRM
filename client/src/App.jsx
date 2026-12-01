@@ -11,6 +11,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppRoutes } from './routes/AppRoutes';
 import { fetchProfile } from './services/authService';
 import { logout, setUserProfile } from './store/slices/authSlice';
+import { ToastProvider } from './context/ToastContext.jsx';
 
 //==================================================================================================================
 //    Main App Component
@@ -43,9 +44,9 @@ function App() {
 
   return (
     <Router>
-      <div className="w-full min-h-screen">
-        <AppRoutes />
-      </div>
+      <ToastProvider>
+        <div className="w-full min-h-screen"><AppRoutes /></div>
+      </ToastProvider>
     </Router>
   );
 }

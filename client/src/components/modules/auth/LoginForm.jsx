@@ -203,7 +203,7 @@ export const LoginForm = memo(() => {
     <div className="flex flex-col pt-[36px] pb-[56px] px-[24px] sm:px-[48px] gap-[22px] w-full">
       {/* Header / Titles */}
       <div className="text-center">
-        <h1 className="text-[26px] md:text-[28px] font-bold text-black-90 tracking-tight leading-tight">
+        <h1 className="text-2xl md:text-[26px] font-bold text-black-90 tracking-tight leading-tight">
           Sign in to your account
         </h1>
         <p className="text-xs sm:text-sm text-black-90/60 font-medium mt-1.5">
@@ -325,6 +325,7 @@ export const LoginForm = memo(() => {
           }}
           placeholder="Enter your email"
           required
+          // error={fieldErrors.email}
         />
 
         {/* Password Input with Forgot Password Link */}
@@ -337,6 +338,7 @@ export const LoginForm = memo(() => {
           placeholder="Enter your password"
           forgotPasswordLink="/forgot-password"
           required
+          // error={fieldErrors.password}
         />
 
         {/* Remember Me */}
