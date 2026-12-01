@@ -250,6 +250,15 @@ export const authSlice = createSlice({
       };
     },
 
+    profileUpdated: (state, action) => {
+      const updates = action.payload;
+      if (!updates || !state.user) return;
+      state.user = {
+        ...state.user,
+        ...updates,
+      };
+    },
+
     logout: (state) => {
       Object.assign(state, UNAUTHENTICATED_STATE);
       try {
@@ -275,6 +284,7 @@ export const {
   loginSuccess,
   loginFailure,
   setUserProfile,
+  profileUpdated,
   logout,
   setError,
   clearError,

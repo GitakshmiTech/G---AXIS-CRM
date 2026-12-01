@@ -82,26 +82,36 @@ export const mapLeadFromApi = (lead = {}) => {
 };
 
 /** Convert form fields into the backend allowlisted lead payload and retain extension fields. */
-export const mapLeadToApi = (form = {}) => ({
-  company: form.companyName?.trim(),
-  fullName: form.name?.trim(),
-  email: form.email?.trim(),
-  phone: form.phone?.trim(),
-  source: form.leadSource || undefined,
-  website: form.website || undefined,
-  status: STAGE_VALUES[form.stage] || 'new',
-  industryId: form.industryId || (/^[\da-f-]{36}$/i.test(form.industry || '') ? form.industry : undefined),
-  cityId: form.cityId || (/^[\da-f-]{36}$/i.test(form.city || '') ? form.city : undefined),
-  expectedValue: form.expectedValue || undefined,
-  assignedTo: form.assignedTo || undefined,
-  requirement: [
+export const mapLeadToApi = (form = {}) => {
+  const packedRequirement = [
     ['Requirement', form.requirement], ['Priority', form.priority], ['Product Interest', form.productInterest],
     ['Designation', form.designation], ['Address', form.address], ['Country', form.country],
     ['State', form.state], ['Postal Code', form.postalCode],
-  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`).join(' | ') || undefined,
-  priority: form.priority || undefined,
-  employeeScale: form.employeeScale || undefined,
-});
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${String(value).trim()}`).join(' | ');
+
+  const rawExpected = form.expectedValue;
+  const parsedExpected =
+    rawExpected === '' || rawExpected === null || rawExpected === undefined
+      ? undefined
+      : Number(rawExpected);
+
+  return {
+    company: form.companyName?.trim(),
+    fullName: form.name?.trim(),
+    email: form.email?.trim(),
+    phone: form.phone?.trim() || undefined,
+    source: form.leadSource?.trim() || undefined,
+    website: form.website?.trim() || undefined,
+    status: STAGE_VALUES[form.stage] || 'new',
+    industryId: form.industryId || (/^[\da-f-]{36}$/i.test(form.industry || '') ? form.industry : undefined),
+    cityId: form.cityId || (/^[\da-f-]{36}$/i.test(form.city || '') ? form.city : undefined),
+    expectedValue: Number.isFinite(parsedExpected) ? parsedExpected : undefined,
+    assignedTo: form.assignedTo ? String(form.assignedTo).trim() : undefined,
+    requirement: packedRequirement ? packedRequirement.slice(0, 1000) : undefined,
+    priority: form.priority?.trim() || undefined,
+    employeeScale: form.employeeScale?.trim() || undefined,
+  };
+};
 
 /** Fetch leads with backend-supported search and status filters. */
 export const fetchLeads = async ({ search = '', status = '', source = '', page = 1, limit = 100 } = {}) => {

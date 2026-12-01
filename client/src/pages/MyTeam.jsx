@@ -224,8 +224,8 @@ export const MyTeam = () => {
       className: 'text-center whitespace-nowrap',
       render: (row) => (
         <span
-          className={`inline-flex items-center justify-center px-3 py-0.5 rounded-[7px] text-[11px] font-semibold whitespace-nowrap ${
-            row.status === 'Active'
+          className={`inline-flex items-center justify-center px-3 py-0.5 rounded-[7px] text-[11px] font-semibold whitespace-nowrap capitalize ${
+            String(row.status || '').toLowerCase() === 'active'
               ? 'bg-success/10 text-success'
               : 'bg-gray text-black-90/60'
           }`}

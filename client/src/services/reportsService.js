@@ -4,6 +4,7 @@
 // ===========================================================================================
 
 import { apiClient } from './api';
+import { downloadBlob } from '../utils/exportUtils';
 
 const REPORTS_ENDPOINT = '/crm/reports';
 const unwrap = (response) => response?.data ?? response;
@@ -126,8 +127,8 @@ export const exportTeamPerformanceReport = async ({ timeframe, startDate, endDat
   if (search?.trim()) query.set('search', search.trim());
   if (status && status !== 'All') query.set('status', status);
 
-  const downloadUrl = `${REPORTS_ENDPOINT}/team-performance/export?${query}`;
-  window.open(downloadUrl, '_blank');
+  const blob = await apiClient(`${REPORTS_ENDPOINT}/team-performance/export?${query}`, { responseType: 'blob' });
+  downloadBlob(blob, 'team-performance-report.csv');
 };
 
 /**
@@ -140,6 +141,6 @@ export const exportLeadSourceReport = async ({ timeframe, startDate, endDate, so
   if (endDate) query.set('endDate', endDate);
   if (source && source !== 'All') query.set('source', source);
 
-  const downloadUrl = `${REPORTS_ENDPOINT}/lead-source-attribution/export?${query}`;
-  window.open(downloadUrl, '_blank');
+  const blob = await apiClient(`${REPORTS_ENDPOINT}/lead-source-attribution/export?${query}`, { responseType: 'blob' });
+  downloadBlob(blob, 'lead-source-attribution-report.csv');
 };

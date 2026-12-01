@@ -2,7 +2,7 @@
 //    CENTRALIZED API CLIENT SERVICE
 //    - Resolves base URL from API_BASE_URL (VITE_API_BASE_URL / http://localhost:5000/api)
 //    - Automatically injects Bearer accessToken from localStorage on every request
-//    - Handles query params, FormData uploads, error formatting, and 401 session cleanup
+//    - Supports query params, FormData uploads, AbortSignal, blob downloads, and 401 cleanup
 //===========================================================================================
 
 import { API_BASE_URL } from '../config/api.config';
@@ -44,6 +44,8 @@ export async function apiRequest(endpoint, options = {}) {
     method = 'GET',
     body,
     params,
+    signal,
+    responseType = 'json',
     headers: customHeaders = {},
   } = options;
 
@@ -55,20 +57,16 @@ export async function apiRequest(endpoint, options = {}) {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   const headers = {
-    Accept: 'application/json',
+    Accept: responseType === 'blob' ? '*/*' : 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(!isFormData && body !== undefined && body !== null ? { 'Content-Type': 'application/json' } : {}),
     ...customHeaders,
   };
-  // const savedToken = localStorage.getItem('gcrm_token');
-  // const isMockToken = !savedToken || savedToken === 'gcrm-mock-jwt-token' || savedToken.startsWith('token-');
-  // const token = isMockToken
-  //   ? (import.meta.env.VITE_API_TOKEN || TEMPORARY_API_TOKEN)
-  //   : savedToken;
 
   const response = await fetch(url, {
     method,
     headers,
+    signal,
     body:
       body === undefined || body === null
         ? undefined
@@ -88,6 +86,10 @@ export async function apiRequest(endpoint, options = {}) {
     throw authError;
   }
 
+  if (responseType === 'blob' && response.ok) {
+    return response.blob();
+  }
+
   let payload;
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
@@ -102,11 +104,28 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok || (payload && payload.success === false)) {
-    const error = new Error(
-      payload?.message || payload?.error || `Request failed with status ${response.status}`
-    );
+    const normalizedErrors = Array.isArray(payload?.errors)
+      ? payload.errors
+      : Array.isArray(payload?.error)
+      ? payload.error
+      : [];
+
+    const errorDetail =
+      typeof payload?.error === 'string' && payload.error.trim()
+        ? payload.error.trim()
+        : '';
+
+    const message =
+      errorDetail && (!payload?.message || payload.message.startsWith('Failed to'))
+        ? errorDetail
+        : payload?.message || errorDetail || `Request failed with status ${response.status}`;
+
+    const error = new Error(message);
     error.status = response.status;
-    error.data = payload;
+    error.data =
+      payload && typeof payload === 'object'
+        ? { ...payload, errors: normalizedErrors }
+        : { errors: normalizedErrors };
     throw error;
   }
 

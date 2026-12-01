@@ -21,6 +21,7 @@ import {
   sendQuotation,
 } from '../services/quotationsService';
 import { fromApiDate, isValidDDMMYYYY, toApiDate } from '../utils/dateUtils';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 import { useToast } from '../hooks/useToast';
 
 const EMPTY_FORM = { dealId: '', contactId: '', goLiveDate: '', validUntil: '', paymentTerms: '', productName: '', planName: '', userCount: '', unitPrice: '', billingFrequency: '', discountPercent: '', taxPercent: '', slaAppendix: '', internalNotes: '' };
@@ -32,13 +33,15 @@ const QuotationForm = ({ mode: routeMode }) => {
   const mode = routeMode || (id ? 'view' : 'create');
   const navigate = useNavigate();
   const toast = useToast();
-  const authRole = useSelector((state) => state.auth?.role);
-  const authUser = useSelector((state) => state.auth?.user);
+  const auth = useSelector((state) => state.auth);
   const isApprover = useMemo(() => {
-    const role = (authRole || authUser?.role || '').toLowerCase();
-    const designation = (authUser?.roleLabel || authUser?.designation || '').toLowerCase();
-    return role === 'admin' || role === 'sales' || /admin|manager|vp/i.test(designation);
-  }, [authRole, authUser]);
+    const role = String(auth?.role || auth?.user?.role || '').toLowerCase();
+    const designation = String(auth?.user?.roleLabel || auth?.user?.designation || '').toLowerCase();
+    return (
+      resolveCrmPanelRole(auth) !== USER_ROLES.BDE ||
+      /admin|manager|vp|director/i.test(`${role} ${designation}`)
+    );
+  }, [auth]);
 
   const isView = mode === 'view';
   const isEdit = mode === 'edit';

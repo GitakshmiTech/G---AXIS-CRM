@@ -2,7 +2,8 @@
 //    COMMON TEXTAREA INPUT COMPONENT
 //    Standardized reusable multi-line text field used across client panel modules
 // ==================================================================================================================
-import React, { memo } from 'react';
+import { memo } from 'react';
+import { FieldError } from '../../common/inputs/FieldError';
 
 export const TextAreaInput = memo(({
   label,
@@ -15,6 +16,7 @@ export const TextAreaInput = memo(({
   disabled = false,
   readOnly = false,
   required = false,
+  error = '',
   onChange,
   className = '',
   containerClassName = 'flex flex-col gap-1 w-full',
@@ -43,10 +45,13 @@ export const TextAreaInput = memo(({
         disabled={disabled}
         readOnly={readOnly}
         required={required}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id || name}-error` : undefined}
         onChange={onChange}
         className={`${resolvedClass} ${className}`.trim()}
         {...props}
       />
+      <FieldError name={id || name} error={error} />
     </div>
   );
 });

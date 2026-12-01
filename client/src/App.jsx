@@ -9,9 +9,9 @@ import { useDispatch, useSelector } from 'react-redux';
 //    Local Imports
 //==================================================================================================================
 import { AppRoutes } from './routes/AppRoutes';
+import { ToastProvider } from './context/ToastContext.jsx';
 import { fetchProfile } from './services/authService';
 import { logout, setUserProfile } from './store/slices/authSlice';
-import { ToastProvider } from './context/ToastContext.jsx';
 
 //==================================================================================================================
 //    Main App Component
@@ -43,11 +43,13 @@ function App() {
   }, [isAuthenticated, token, is_super_admin, dispatch]);
 
   return (
-    <Router>
-      <ToastProvider>
-        <div className="w-full min-h-screen"><AppRoutes /></div>
-      </ToastProvider>
-    </Router>
+    <ToastProvider>
+      <Router>
+        <div className="w-full min-h-screen">
+          <AppRoutes />
+        </div>
+      </Router>
+    </ToastProvider>
   );
 }
 

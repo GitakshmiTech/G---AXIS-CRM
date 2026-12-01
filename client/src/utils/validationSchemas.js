@@ -2,7 +2,17 @@ import * as yup from 'yup';
 
 const email = yup.string().trim().email('Please enter a valid email address.');
 const optionalEmail = email.nullable().transform((value) => value || null);
-const optionalPhone = yup.string().trim().matches(/^$|^[+\d][\d\s().-]{5,24}$/, 'Please enter a valid phone number.');
+const optionalPhone = yup.string().trim().max(20, 'Phone number cannot exceed 20 characters.').matches(/^$|^[+\d][\d\s().-]{5,19}$/, 'Please enter a valid phone number.');
+const normalizeWebsiteUrl = (value = '') => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
+const optionalWebsite = yup.string().trim().max(255, 'Website URL cannot exceed 255 characters.').test(
+  'url',
+  'Please enter a valid website URL.',
+  (value) => !value || yup.string().url().isValidSync(normalizeWebsiteUrl(value))
+);
 const amountPattern = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/;
 const amountNumberTransform = (value, original) => original === '' ? undefined : Number(String(original).replaceAll(',', ''));
 
@@ -25,8 +35,8 @@ export const leadSchema = yup.object({
   name: yup.string().trim().max(150).required('Full name is required.'),
   companyName: yup.string().trim().max(200).required('Company name is required.'),
   email: email.required('Email is required.'),
-  phone: yup.string().trim().required('Phone number is required.').matches(/^[+\d][\d\s().-]{5,24}$/, 'Please enter a valid phone number.'),
-  website: yup.string().trim().test('url', 'Please enter a valid website URL.', (value) => !value || yup.string().url().isValidSync(value)),
+  phone: yup.string().trim().required('Phone number is required.').max(20, 'Phone number cannot exceed 20 characters.').matches(/^[+\d][\d\s().-]{5,19}$/, 'Please enter a valid phone number.'),
+  website: optionalWebsite,
   expectedValue: yup.number().transform((value, original) => original === '' ? undefined : value).typeError('Expected value must be a number.').min(0, 'Expected value cannot be negative.').nullable(),
 });
 
@@ -68,7 +78,7 @@ export const clientSchema = yup.object({
   name: yup.string().trim().max(200).required('Client name is required.'),
   email: optionalEmail,
   phone: optionalPhone,
-  website: yup.string().trim().test('url', 'Please enter a valid website URL.', (value) => !value || yup.string().url().isValidSync(value)),
+  website: optionalWebsite,
   postalCode: yup.string().trim().matches(/^$|^[\p{L}\d\s-]{3,12}$/u, 'Please enter a valid postal code.'),
 });
 

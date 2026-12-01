@@ -12,8 +12,6 @@ import {
   Building2,
   MapPin,
   FileText,
-  Layers,
-  Sparkles,
 } from 'lucide-react';
 import { Drawer } from '../../common/sidebar/Drawer';
 import { TextInput } from '../../common/inputs/TextInput';
@@ -27,6 +25,7 @@ import { downloadLocalDocument, previewLocalDocument } from '../../../utils/docu
 import { leadSchema } from '../../../utils/validationSchemas';
 import { clearFieldError, focusFirstInvalidField, validateForm } from '../../../utils/validationUtils';
 import { fetchTeamMembers } from '../../../services/teamService';
+import { USER_ROLES, resolveCrmPanelRole } from '../../../constants/authConstants';
 import {
   PRODUCT_INTEREST_OPTIONS,
   INDUSTRY_OPTIONS,
@@ -57,14 +56,9 @@ export const AddLeadDrawer = memo(({
   //    AUTH ROLE DETERMINATION (BDE vs Sales Manager / Admin)
   //==================================================================================================================
   const auth = useSelector((state) => state.auth);
-  const authRole = String(auth?.role || auth?.user?.role || '').toLowerCase();
-  const isSalesManagerOrAdmin =
-    authRole === 'sales' ||
-    authRole === 'admin' ||
-    authRole === 'super_admin' ||
-    authRole.includes('manager') ||
-    authRole.includes('admin');
-  const currentUserId = auth?.user?.id || auth?.user?.userId || '';
+  const panelRole = resolveCrmPanelRole(auth);
+  const isSalesManagerOrAdmin = panelRole !== USER_ROLES.BDE;
+  const currentUserId = auth?.user?.employeeId || auth?.user?.id || auth?.user?.userId || '';
 
   //==================================================================================================================
   //    DYNAMIC BDE OPTIONS FROM SALES TEAM SERVICE (Only queried for Sales Manager & Admin)
@@ -206,6 +200,8 @@ export const AddLeadDrawer = memo(({
       setDocuments([]);
       setSelectedFiles([]);
       setUploadError('');
+      setFieldErrors({});
+      setDismissedServerErrors({});
     }
   }, [initialData, isOpen, isSalesManagerOrAdmin, currentUserId]);
 
@@ -489,6 +485,7 @@ export const AddLeadDrawer = memo(({
                 value={formData.industry}
                 onChange={(e) => handleDropdownChange('industry', e.target.value)}
                 disabled={isView}
+                error={fieldErrors.industry || (!dismissedServerErrors.industry && serverErrors.industry)}
               />
 
               <DropdownInput
@@ -532,6 +529,7 @@ export const AddLeadDrawer = memo(({
               value={formData.requirement}
               onChange={handleChange}
               disabled={isView}
+              error={fieldErrors.requirement || (!dismissedServerErrors.requirement && serverErrors.requirement)}
             />
           </div>
         </div>
@@ -585,6 +583,7 @@ export const AddLeadDrawer = memo(({
                 value={formData.assignedTo}
                 onChange={(e) => handleDropdownChange('assignedTo', e.target.value)}
                 disabled={isView || bdeLoading}
+                error={fieldErrors.assignedTo || (!dismissedServerErrors.assignedTo && serverErrors.assignedTo)}
               />
             )}
 
@@ -597,6 +596,7 @@ export const AddLeadDrawer = memo(({
               value={formData.stage}
               onChange={(e) => handleDropdownChange('stage', e.target.value)}
               disabled={isView}
+              error={fieldErrors.stage || (!dismissedServerErrors.stage && serverErrors.stage)}
             />
 
             {/* Priority */}
@@ -608,6 +608,7 @@ export const AddLeadDrawer = memo(({
               value={formData.priority}
               onChange={(e) => handleDropdownChange('priority', e.target.value)}
               disabled={isView}
+              error={fieldErrors.priority || (!dismissedServerErrors.priority && serverErrors.priority)}
             />
 
             {/* Lead Source */}
@@ -619,6 +620,7 @@ export const AddLeadDrawer = memo(({
               value={formData.leadSource}
               onChange={(e) => handleDropdownChange('leadSource', e.target.value)}
               disabled={isView}
+              error={fieldErrors.leadSource || (!dismissedServerErrors.leadSource && serverErrors.leadSource)}
             />
 
             {/* Product Interest */}

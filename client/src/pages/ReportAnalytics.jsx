@@ -78,16 +78,11 @@ const DATE_OPTIONS = [
   { label: 'This Year', value: 'This Year' },
 ];
 
-// Pipeline status options
+// Executive status options matching backend /crm/reports/team-performance Joi validation
 const STATUS_OPTIONS = [
   { label: 'All Statuses', value: 'All' },
-  { label: 'New Leads', value: 'New' },
-  { label: 'Contacted', value: 'Contacted' },
-  { label: 'Qualified', value: 'Qualified' },
-  { label: 'Proposal Submitted', value: 'Proposal' },
-  { label: 'Negotiation', value: 'Negotiation' },
-  { label: 'Closed Won', value: 'Won' },
-  { label: 'Closed Lost', value: 'Lost' },
+  { label: 'Active', value: 'active' },
+  { label: 'Inactive', value: 'inactive' },
 ];
 
 //==================================================================================================================

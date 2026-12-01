@@ -13,6 +13,7 @@ import { ViewBtn } from '../components/common/buttons/ViewBtn';
 import { EditBtn } from '../components/common/buttons/EditBtn';
 import { QuotationApprovalModal } from '../components/modules/quotations/QuotationApprovalModal';
 import { fetchQuotations, approveQuotation, rejectQuotation } from '../services/quotationsService';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 import { useToast } from '../hooks/useToast';
 
 const PAGE_SIZE = 10;
@@ -37,13 +38,15 @@ const getStatusBadgeClass = (status) => ({
 export const Quotations = () => {
   const navigate = useNavigate();
   const toast = useToast();
-  const authRole = useSelector((state) => state.auth?.role);
-  const authUser = useSelector((state) => state.auth?.user);
+  const auth = useSelector((state) => state.auth);
   const isApprover = useMemo(() => {
-    const role = (authRole || authUser?.role || '').toLowerCase();
-    const designation = (authUser?.roleLabel || authUser?.designation || '').toLowerCase();
-    return role === 'admin' || role === 'sales' || /admin|manager|vp/i.test(designation);
-  }, [authRole, authUser]);
+    const role = String(auth?.role || auth?.user?.role || '').toLowerCase();
+    const designation = String(auth?.user?.roleLabel || auth?.user?.designation || '').toLowerCase();
+    return (
+      resolveCrmPanelRole(auth) !== USER_ROLES.BDE ||
+      /admin|manager|vp|director/i.test(`${role} ${designation}`)
+    );
+  }, [auth]);
 
   const [quotations, setQuotations] = useState([]);
   const [productOptions, setProductOptions] = useState([]);

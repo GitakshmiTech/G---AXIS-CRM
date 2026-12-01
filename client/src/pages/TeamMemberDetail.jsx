@@ -147,8 +147,7 @@ export const TeamMemberDetail = () => {
     try {
       const updated = await updateTeamMember(detail.id, {
         role: editRole,
-        phone: editPhone,
-        territory: editTerritory,
+        phone: editPhone || '',
       });
       setDetail((prev) => ({
         ...prev,
@@ -261,7 +260,7 @@ export const TeamMemberDetail = () => {
             </div>
           )}
 
-          {detail?.status === 'Active' && (
+          {String(detail?.status || '').toLowerCase() === 'active' && (
             <button
               type="button"
               onClick={() => setShowDeactivateModal(true)}
@@ -316,13 +315,13 @@ export const TeamMemberDetail = () => {
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h2 className="text-lg sm:text-xl font-bold text-black-90 leading-none">{memberName}</h2>
                   <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-[7px] text-[11px] font-semibold whitespace-nowrap ${
-                      detail?.status === 'Active'
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-[7px] text-[11px] font-semibold whitespace-nowrap capitalize ${
+                      String(detail?.status || '').toLowerCase() === 'active'
                         ? 'bg-success/10 text-success'
                         : 'bg-gray text-black-90/60'
                     }`}
                   >
-                    {detail?.status || 'Active'}
+                    {detail?.status || 'active'}
                   </span>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-[7px] text-[11px] font-semibold bg-primary/10 text-primary whitespace-nowrap">
                     {detail?.role}

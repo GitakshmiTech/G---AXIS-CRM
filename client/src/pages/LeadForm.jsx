@@ -78,11 +78,18 @@ const LeadForm = () => {
       navigate('/leads', { replace: true });
     } catch (saveError) {
       const errors = mapApiValidationErrors(saveError.data?.errors, {
-        fullName: 'name', contactName: 'name', company: 'companyName',
+        fullName: 'name',
+        contactName: 'name',
+        contact: 'name',
+        company: 'companyName',
+        source: 'leadSource',
+        status: 'stage',
+        industryId: 'industry',
+        cityId: 'city',
       });
       setServerFieldErrors(errors);
-      setError(Object.keys(errors).length ? '' : saveError.message || 'Unable to save lead.');
-      if (!Object.keys(errors).length) toast(saveError.message || 'Unable to save lead.', 'error');
+      setError(saveError.message || 'Unable to save lead.');
+      toast(saveError.message || 'Unable to save lead.', 'error');
       if (saveError.status === 409) {
         try {
           const searches = [formData.email, formData.phone].filter(Boolean);

@@ -84,8 +84,8 @@ export const saveDeal = async (id, values) => {
     productId: values.productInterest || null,
     probability: values.probability === '' ? null : Number(values.probability),
     userCount: values.userCount === '' ? null : Number(values.userCount),
-    stage: values.stage?.trim().toLowerCase().replace(/[_-]+/g, ' '),
-    ownerId: values.ownerId === '__unassigned__' ? null : values.ownerId,
+    stage: values.stage?.trim() ? values.stage.trim().toLowerCase().replace(/[_-]+/g, ' ') : undefined,
+    ownerId: !values.ownerId || values.ownerId === '__unassigned__' ? null : values.ownerId,
     closeDate,
     lostReason: values.lostReason?.trim() || '',
   };
