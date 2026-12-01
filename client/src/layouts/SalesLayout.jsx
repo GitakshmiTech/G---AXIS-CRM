@@ -17,7 +17,7 @@ export const SalesLayout = () => {
   const navigate = useNavigate();
 
   const handleProfileClick = useCallback(() => {
-    navigate('/sales/profile');
+    navigate('/profile');
   }, [navigate]);
 
   //==================================================================================================================
@@ -39,8 +39,8 @@ export const SalesLayout = () => {
     }
     if (location.pathname.startsWith('/sales/clients') || location.pathname.startsWith('/clients')) {
       return {
-        title: 'My Clients',
-        subtitle: 'Enterprise accounts linked to your converted leads, active stakeholder contacts, and opportunity deals. Direct modifications...',
+        title: 'My Accounts',
+        subtitle: 'Manage accounts from successful lead conversions, including linked contacts, account ownership, and related deals.',
       };
     }
     if (location.pathname.startsWith('/sales/contacts') || location.pathname.startsWith('/contacts')) {
@@ -77,7 +77,7 @@ export const SalesLayout = () => {
     }
     if (location.pathname.startsWith('/sales/profile') || location.pathname.startsWith('/profile')) {
       return {
-        title: 'Edit Profile',
+        title: 'My Profile',
         subtitle: 'Manage your personal account settings, security, and preferences',
       };
     }
@@ -88,9 +88,19 @@ export const SalesLayout = () => {
     return (
       location.pathname.includes('/settings') ||
       location.pathname.includes('/profile') ||
+      location.pathname.startsWith('/team/') ||
+      location.pathname.startsWith('/sales/team/') ||
+      location.pathname.includes('/new') ||
+      location.pathname.includes('/edit') ||
+      location.pathname.includes('/view') ||
       !headerContent
     );
   }, [location.pathname, headerContent]);
+  const showPageScrollbar =
+    location.pathname.startsWith('/leads/') ||
+    location.pathname.startsWith('/contacts/') ||
+    location.pathname.startsWith('/team/') ||
+    location.pathname.startsWith('/sales/team/');
 
   return (
     <SidebarProvider>
@@ -106,9 +116,7 @@ export const SalesLayout = () => {
         ============================================================================================================== */}
         <div className="flex-1 flex flex-col h-full min-w-0 relative z-20 transition-all duration-300 overflow-hidden select-text bg-white-100">
           
-          <TopHeader 
-            userRole="Sales Manager"
-            userName="Johnson Doe"
+          <TopHeader
             onProfileClick={handleProfileClick}
             leftContent={
               headerContent ? (
@@ -137,8 +145,8 @@ export const SalesLayout = () => {
             <main
               className={`flex-1 flex flex-col min-h-0 bg-gray rounded-tl-[15px] ${
                 isScrollablePage
-                  ? 'overflow-y-auto overflow-x-hidden p-2 sm:p-2.5 md:p-3 no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
-                  : 'overflow-hidden p-2 sm:p-2.5 md:p-3'
+                  ? `overflow-y-auto overflow-x-hidden p-2 sm:p-2.5 md:p-3 ${showPageScrollbar ? 'overscroll-contain' : 'no-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'}`
+                  : 'max-md:overflow-y-auto md:overflow-hidden p-2 sm:p-2.5 md:p-3'
               }`}
             >
               <Outlet />

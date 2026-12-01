@@ -4,7 +4,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { USER_ROLES } from '../constants/authConstants';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 
 //===========================================================================================
 //    Lazy-Loaded Shell Layouts
@@ -21,10 +21,16 @@ const Login = lazy(() => import('../pages/Login'));
 // Unified Domain Pages
 const Dashboard = lazy(() => import('../pages/Dashboard'));
 const Leads = lazy(() => import('../pages/Leads'));
+const LeadForm = lazy(() => import('../pages/LeadForm'));
+const LeadConversion = lazy(() => import('../pages/LeadConversion'));
 const Clients = lazy(() => import('../pages/Clients'));
+const ClientForm = lazy(() => import('../pages/ClientForm'));
 const Contacts = lazy(() => import('../pages/Contacts'));
+const ContactForm = lazy(() => import('../pages/ContactForm'));
 const Deals = lazy(() => import('../pages/Deals'));
+const DealForm = lazy(() => import('../pages/DealForm'));
 const Quotations = lazy(() => import('../pages/Quotations'));
+const QuotationForm = lazy(() => import('../pages/QuotationForm'));
 const Settings = lazy(() => import('../pages/Settings'));
 const EditProfile = lazy(() => import('../pages/EditProfile'));
 
@@ -34,6 +40,7 @@ const CrmConfiguration = lazy(() => import('../pages/CrmConfiguration'));
 const Integrations = lazy(() => import('../pages/Integrations'));
 const Notifications = lazy(() => import('../pages/Notifications'));
 const MyTeam = lazy(() => import('../pages/MyTeam'));
+const TeamMemberDetail = lazy(() => import('../pages/TeamMemberDetail'));
 const ReportAnalytics = lazy(() => import('../pages/ReportAnalytics'));
 
 //===========================================================================================
@@ -56,15 +63,22 @@ const ViewLoader = () => (
 //===========================================================================================
 export const ProtectedRoute = ({ allowedRoles = null }) => {
   const location = useLocation();
-  const { isAuthenticated, role } = useSelector((state) => state.auth);
+  const auth = useSelector((state) => state.auth);
+  const { isAuthenticated, token, role } = auth;
+  const panelRole = resolveCrmPanelRole(auth);
 
   // If not authenticated, redirect to unified login
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !token) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   // If allowedRoles is specified, ensure user has appropriate clearance
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+  if (
+    allowedRoles &&
+    allowedRoles.length > 0 &&
+    !allowedRoles.includes(panelRole) &&
+    !allowedRoles.includes(role)
+  ) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -72,16 +86,28 @@ export const ProtectedRoute = ({ allowedRoles = null }) => {
 };
 
 //===========================================================================================
+//    PUBLIC AUTH ROUTE GUARD (Redirects authenticated users to dashboard)
+//===========================================================================================
+export const PublicAuthRoute = ({ children }) => {
+  const { isAuthenticated, token } = useSelector((state) => state.auth);
+  if (isAuthenticated && token) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+};
+
+//===========================================================================================
 //    DYNAMIC ROLE-BASED LAYOUT SHELL RESOLVER
 //===========================================================================================
 export const DynamicLayout = () => {
-  const role = useSelector((state) => state.auth?.role);
+  const auth = useSelector((state) => state.auth);
+  const panelRole = resolveCrmPanelRole(auth);
 
   return (
     <Suspense fallback={<ViewLoader />}>
-      {role === USER_ROLES.ADMIN && <AdminLayout />}
-      {role === USER_ROLES.SALES && <SalesLayout />}
-      {role !== USER_ROLES.ADMIN && role !== USER_ROLES.SALES && <BdeLayout />}
+      {panelRole === USER_ROLES.ADMIN && <AdminLayout />}
+      {panelRole === USER_ROLES.SALES && <SalesLayout />}
+      {panelRole !== USER_ROLES.ADMIN && panelRole !== USER_ROLES.SALES && <BdeLayout />}
     </Suspense>
   );
 };
@@ -96,7 +122,14 @@ export const AppRoutes = () => {
         {/* ============================================================================================================
             1. Unified Single Authentication Routes (All routed to Login)
         ============================================================================================================ */}
-        <Route path="/login" element={<Login mode="login" />} />
+        <Route
+          path="/login"
+          element={
+            <PublicAuthRoute>
+              <Login mode="login" />
+            </PublicAuthRoute>
+          }
+        />
         <Route path="/forgot-password" element={<Login mode="forgot" />} />
         <Route path="/new-password" element={<Login mode="new-password" />} />
         <Route path="/reset-password" element={<Login mode="new-password" />} />
@@ -112,10 +145,23 @@ export const AppRoutes = () => {
             {/* Common Unified Clean Routes (Role-aware conditional rendering) */}
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/leads" element={<Leads />} />
+            <Route path="/leads/new" element={<LeadForm />} />
+            <Route path="/leads/:id/edit" element={<LeadForm />} />
+            <Route path="/leads/:id/view" element={<LeadForm />} />
+            <Route path="/leads/:id/convert" element={<LeadConversion />} />
             <Route path="/clients" element={<Clients />} />
+            <Route path="/clients/:id/view" element={<ClientForm />} />
+            <Route path="/clients/:id/edit" element={<ClientForm />} />
             <Route path="/contacts" element={<Contacts />} />
+            <Route path="/contacts/:id/view" element={<ContactForm />} />
+            <Route path="/contacts/:id/edit" element={<ContactForm />} />
             <Route path="/deals" element={<Deals />} />
+            <Route path="/deals/:id/view" element={<DealForm />} />
+            <Route path="/deals/:id/edit" element={<DealForm />} />
             <Route path="/quotations" element={<Quotations />} />
+            <Route path="/quotations/new" element={<QuotationForm mode="create" />} />
+            <Route path="/quotations/:id/view" element={<QuotationForm mode="view" />} />
+            <Route path="/quotations/:id/edit" element={<QuotationForm mode="edit" />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/profile" element={<EditProfile />} />
 
@@ -128,6 +174,8 @@ export const AppRoutes = () => {
 
             {/* Sales-Exclusive Clean Routes */}
             <Route path="/team" element={<MyTeam />} />
+            <Route path="/team/:id" element={<TeamMemberDetail />} />
+            <Route path="/team/:id/view" element={<TeamMemberDetail />} />
             <Route path="/analytics" element={<ReportAnalytics />} />
             <Route path="/reports" element={<Navigate to="/analytics" replace />} />
           </Route>

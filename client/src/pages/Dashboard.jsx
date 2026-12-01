@@ -7,7 +7,7 @@ import React, { useState, useMemo, memo } from 'react';
 import { useSelector } from 'react-redux';
 import { ChevronDown } from 'lucide-react';
 
-import { USER_ROLES } from '../constants/authConstants';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 import { StatCard } from '../components/common/cards/StatCard';
 import { BarChart } from '../components/common/charts/BarChart';
 import { TableFilterSelect } from '../components/common/Table/TableFilterSelect';
@@ -56,7 +56,9 @@ const FILTER_OPTIONS = ['This Month', 'Last Month', 'This Quarter', 'This Year']
 //    DASHBOARD COMPONENT
 //===========================================================================================
 export const Dashboard = memo(() => {
-  const role = useSelector((state) => state.auth?.role) || USER_ROLES.ADMIN;
+  const auth = useSelector((state) => state.auth);
+  const role = resolveCrmPanelRole(auth) || USER_ROLES.ADMIN;
+  const userName = auth?.user?.name || auth?.user?.email || 'User';
 
   // Header Timeframe filter state
   const [timeFilter, setTimeFilter] = useState('This Month');
@@ -115,7 +117,7 @@ export const Dashboard = memo(() => {
           </h1>
           {role === USER_ROLES.BDE ? (
             <p className="text-xs sm:text-sm font-medium text-black-90/70 mt-0.5">
-              Welcome, <span className="font-bold text-primary">Johnson Doe</span>. Here's your ecosystem overview
+              Welcome, <span className="font-bold text-primary">{userName}</span>. Here's your ecosystem overview
             </p>
           ) : (
             <p className="text-xs sm:text-sm text-black-90/60 font-medium mt-0.5">
@@ -136,9 +138,8 @@ export const Dashboard = memo(() => {
               <span>{timeFilter}</span>
               <ChevronDown
                 size={14}
-                className={`text-black-90/70 transition-transform duration-200 ${
-                  isFilterDropdownOpen ? 'rotate-180' : ''
-                }`}
+                className={`text-black-90/70 transition-transform duration-200 ${isFilterDropdownOpen ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
@@ -156,11 +157,10 @@ export const Dashboard = memo(() => {
                       setTimeFilter(option);
                       setIsFilterDropdownOpen(false);
                     }}
-                    className={`w-full text-left px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer rounded-none ${
-                      timeFilter === option
+                    className={`w-full text-left px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer rounded-none ${timeFilter === option
                         ? 'text-primary bg-primary/10 font-bold'
                         : 'text-black-90 hover:bg-gray/50'
-                    }`}
+                      }`}
                   >
                     <span className="truncate whitespace-nowrap">{option}</span>
                   </button>
@@ -197,20 +197,19 @@ export const Dashboard = memo(() => {
         <BarChart
           title={chartConfig.title}
           headerRight={
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
               <div
                 data-ui-style="joined-control"
-                className="flex items-center bg-gray rounded-[7px] p-[3px] border-b-2 border-stroke/80"
+                className="flex items-center bg-gray rounded-[7px] p-[3px] border-b-2 border-stroke/80 shrink-0"
               >
                 <button
                   type="button"
                   data-ui-style="filter-tab"
                   onClick={() => setRevenueTab('Monthly')}
-                  className={`px-3 py-1 rounded-[5px] text-xs transition-colors cursor-pointer ${
-                    revenueTab === 'Monthly'
+                  className={`px-2.5 sm:px-3 py-1 rounded-[5px] text-xs transition-colors cursor-pointer ${revenueTab === 'Monthly'
                       ? 'font-bold bg-primary text-white-100'
                       : 'font-medium text-black-90 hover:text-black-90'
-                  }`}
+                    }`}
                 >
                   Monthly
                 </button>
@@ -218,11 +217,10 @@ export const Dashboard = memo(() => {
                   type="button"
                   data-ui-style="filter-tab"
                   onClick={() => setRevenueTab('Yearly')}
-                  className={`px-3 py-1 rounded-[5px] text-xs transition-colors cursor-pointer ${
-                    revenueTab === 'Yearly'
+                  className={`px-2.5 sm:px-3 py-1 rounded-[5px] text-xs transition-colors cursor-pointer ${revenueTab === 'Yearly'
                       ? 'font-bold bg-primary text-white-100'
                       : 'font-medium text-black-90 hover:text-black-90'
-                  }`}
+                    }`}
                 >
                   Yearly
                 </button>
@@ -237,7 +235,8 @@ export const Dashboard = memo(() => {
                 ]}
                 showAllOption={false}
                 placeholder="2025"
-                selectClassName="h-8"
+                className="!w-auto shrink-0"
+                selectClassName="h-8 !w-auto min-w-[76px]"
               />
             </div>
           }

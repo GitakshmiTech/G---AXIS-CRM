@@ -1,7 +1,7 @@
-//==================================================================================================================
-//    AUTHENTICATION & USER CONSTANTS
-//    Default users, demo credentials, and role definitions for G-CRM unified auth
-//==================================================================================================================
+//===========================================================================================
+//    AUTHENTICATION & ROLE CONSTANTS
+//    Defines CRM panel keys and maps dynamic backend API roles to CRM workspace panels
+//===========================================================================================
 
 export const USER_ROLES = {
   ADMIN: 'admin',
@@ -9,56 +9,58 @@ export const USER_ROLES = {
   BDE: 'bde',
 };
 
-export const DEFAULT_USERS = {
-  admin: {
-    id: 'usr-admin-01',
-    name: 'Johnson Doe',
-    email: 'admin@gcrm.com',
-    role: 'admin',
-    roleLabel: 'Super Admin',
-    designation: 'Super Admin',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=face',
-  },
-  sales: {
-    id: 'usr-sales-01',
-    name: 'Johnson Doe',
-    email: 'sales@gcrm.com',
-    role: 'sales',
-    roleLabel: 'Sales Manager',
-    designation: 'Sales Manager',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face',
-  },
-  bde: {
-    id: 'usr-bde-01',
-    name: 'Johnson Doe',
-    email: 'bde@gcrm.com',
-    role: 'bde',
-    roleLabel: 'BDE',
-    designation: 'Business Development Executive',
-    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=face',
-  },
+//===========================================================================================
+//    BACKEND ROLE TO CRM PANEL RESOLVER
+//    Maps the dynamic role & flags returned by /api/auth/login to the corresponding UI layout
+//===========================================================================================
+export const resolveCrmPanelRole = (auth = {}) => {
+  if (!auth) return null;
+
+  if (
+    auth.is_super_admin ||
+    auth.is_org_admin ||
+    auth.user?.is_super_admin ||
+    auth.user?.is_org_admin
+  ) {
+    return USER_ROLES.ADMIN;
+  }
+
+  const rawRole = String(auth.role || auth.user?.role || '')
+    .trim()
+    .toLowerCase();
+
+  if (!rawRole) {
+    return auth.is_employee || auth.user?.is_employee ? USER_ROLES.BDE : null;
+  }
+
+  if (
+    rawRole === 'super administrator' ||
+    rawRole === 'super admin' ||
+    rawRole === 'super_admin' ||
+    rawRole === 'client admin' ||
+    rawRole === 'org admin' ||
+    rawRole === 'admin' ||
+    rawRole === 'administrator'
+  ) {
+    return USER_ROLES.ADMIN;
+  }
+
+  if (
+    rawRole === 'sales' ||
+    rawRole === 'sales manager' ||
+    rawRole.includes('sales manager') ||
+    rawRole === 'manager' ||
+    rawRole === 'vp' ||
+    rawRole === 'vp sales' ||
+    rawRole === 'director'
+  ) {
+    return USER_ROLES.SALES;
+  }
+
+  return USER_ROLES.BDE;
 };
 
-//==================================================================================================================
-//    CREDENTIAL TO USER / ROLE RESOLVER
-//    Automatically detects user role based on user credentials (email or username)
-//==================================================================================================================
-export const resolveUserByCredentials = (rawEmail = '') => {
-  const email = (rawEmail || '').trim().toLowerCase();
-  if (email.includes('admin')) {
-    return {
-      role: USER_ROLES.ADMIN,
-      user: { ...DEFAULT_USERS.admin, email: rawEmail },
-    };
-  }
-  if (email.includes('sales') || email.includes('manager')) {
-    return {
-      role: USER_ROLES.SALES,
-      user: { ...DEFAULT_USERS.sales, email: rawEmail },
-    };
-  }
-  return {
-    role: USER_ROLES.BDE,
-    user: { ...DEFAULT_USERS.bde, email: rawEmail },
-  };
+export default {
+  USER_ROLES,
+  resolveCrmPanelRole,
 };

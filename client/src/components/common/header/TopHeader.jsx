@@ -2,8 +2,8 @@
 //    IMPORTS AND DEPENDENCIES
 //    React primitives, Lucide icons, router navigation, and subcomponents
 //==================================================================================================================
-import { memo, useState, useRef, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { memo, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { ChevronDown, PenLine } from 'lucide-react';
 import { SidebarTrigger } from '../sidebar/Sidebar';
@@ -13,6 +13,8 @@ import { LogoutIcon } from '../icons/LogoutIcon';
 import { LogoutConfirmationModal } from '../modals/LogoutConfirmationModal';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { logout } from '../../../store/slices/authSlice';
+import { USER_ROLES, resolveCrmPanelRole } from '../../../constants/authConstants';
+import { useMemo } from 'react';
 
 // Re-export common components for consumers
 export { NotificationBell, GlobalSearch };
@@ -22,8 +24,7 @@ export { NotificationBell, GlobalSearch };
 //    Header profile pill with dropdown menu featuring Edit Profile and Logout actions.
 //==================================================================================================================
 export const ProfileCapsule = memo(({
-  userName = 'Johnson Doe',
-  userRole = 'BDE',
+  userName = 'User',
   userAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=face',
   onProfileClick,
 }) => {
@@ -31,29 +32,28 @@ export const ProfileCapsule = memo(({
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const dispatch = useDispatch();
   const auth = useSelector((state) => state.auth);
 
   // Close dropdown on outside click
   useClickOutside(dropdownRef, () => setIsOpen(false));
 
-  const resolvedName = auth?.user?.name || userName;
-  const resolvedRole = auth?.user?.roleLabel || auth?.user?.designation || userRole;
+  const resolvedName = auth?.user?.name || auth?.user?.email || userName;
   const resolvedAvatar = auth?.user?.avatar || userAvatar;
+  const panelRole = resolveCrmPanelRole(auth);
 
   // Determine destination paths dynamically from active route & role
   const profilePath = useMemo(() => {
-    if (auth?.role === 'admin' || location.pathname.startsWith('/admin')) return '/configuration';
+    if (panelRole === USER_ROLES.ADMIN || location.pathname.startsWith('/admin')) return '/configuration';
     return '/profile';
-  }, [auth?.role, location.pathname]);
+  }, [panelRole, location.pathname]);
 
   const handleProfileNavigation = () => {
     setIsOpen(false);
     if (onProfileClick) {
       onProfileClick();
     } else {
-      navigate(profilePath);
+      navigate('/profile');
     }
   };
 
@@ -104,7 +104,7 @@ export const ProfileCapsule = memo(({
         {/* Dropdown Menu directly under Profile (Matching Figma 100%) */}
         {isOpen && (
           <div
-            className="absolute left-0 right-0 top-full mt-1.5 w-full bg-white-100 rounded-[10px] border border-stroke overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100"
+            className="absolute right-0 top-full mt-1.5 w-40 min-w-[150px] bg-white-100 rounded-[10px] border border-stroke overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100"
           >
             {/* Edit Profile Action */}
             <button
@@ -114,7 +114,7 @@ export const ProfileCapsule = memo(({
               title="Edit Profile"
             >
               <PenLine size={16} className="text-primary shrink-0" />
-              <span>Edit Profile</span>
+              <span className="whitespace-nowrap">Edit Profile</span>
             </button>
 
             {/* Logout Action */}
@@ -125,7 +125,7 @@ export const ProfileCapsule = memo(({
               title="Logout"
             >
               <LogoutIcon size={16} className="text-alert shrink-0" />
-              <span>Logout</span>
+              <span className="whitespace-nowrap">Logout</span>
             </button>
           </div>
         )}
@@ -151,8 +151,8 @@ export const TopHeader = memo(({
   subtitle,
   searchPlaceholder = 'Search Tenants or Employees...',
   onSearch,
-  userName = 'Johnson Doe',
-  userRole = 'BDE',
+  userName = 'User',
+  userRole = 'User',
   userAvatar,
   notificationCount = 3,
   onProfileClick,

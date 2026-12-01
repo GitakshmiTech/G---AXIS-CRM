@@ -1,5 +1,409 @@
 # React + Vite
 
+## CRM Module API & Validation Alignment Fixes (01/12/2026)
+
+- **Restored App Toast Context & Enhanced API Error/Blob Handling**:
+  - Restored `<ToastProvider>` wrapper in [`App.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/App.jsx) so `useToast()` works across Leads, Clients, Contacts, Deals, Quotations, Team, and Reports.
+  - Updated [`api.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/api.js) to support `signal` (`AbortController`), `responseType: 'blob'` exports/document downloads, and backend `validateRequest` (`payload.error` array) + service `error` message normalization into `error.data.errors`.
+  - Cleaned up [`profileService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/profileService.js) by removing deleted mock auth imports.
+- **Lead Creation & Validation Alignment**:
+  - Updated [`validationSchemas.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/utils/validationSchemas.js) to normalize bare website domains (e.g. `www.example.com`) like backend `leads.validation.js` and enforce `CrmLead.lds_phone` 20-character limit.
+  - Updated [`leadsService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/leadsService.js) to safely convert `expectedValue`, trim optional fields, and cap `requirement` to `1000` characters matching `crm_leads.lds_requirement`.
+  - Updated [`AddLeadDrawer.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/modules/leads/AddLeadDrawer.jsx), [`LeadForm.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/LeadForm.jsx), and [`TextAreaInput.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/modules/quotations/TextAreaInput.jsx) to resolve roles dynamically via `resolveCrmPanelRole` and surface all backend validation errors inline and via banner/toast.
+- **Deals, Quotations, Team & Reports Alignment**:
+  - Fixed [`dealsService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/dealsService.js) `saveDeal` to send `null` for unassigned `ownerId` and `undefined` for empty `stage`.
+  - Fixed [`Quotations.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/Quotations.jsx) and [`QuotationForm.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/QuotationForm.jsx) `isApprover` checks for dynamic backend roles (`super administrator`, `client admin`, `Sales Manager`).
+  - Fixed [`TeamMemberDetail.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx) (`PATCH /crm/team/:id` payload without disallowed `territory` field) and case-insensitive `'active'` status checks in `TeamMemberDetail.jsx` and [`MyTeam.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/MyTeam.jsx).
+  - Fixed [`reportsService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/reportsService.js) authenticated CSV blob exports and [`ReportAnalytics.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) `STATUS_OPTIONS` (`all`, `active`, `inactive`) to match backend `reports.validation.js`.
+
+## Report & Analytics Filter Selection Bug Fix & Dual-Layer Filter Architecture (24/11/2026)
+
+- **Root Cause & Crash Resolution (`Objects are not valid as a React child`)**:
+  - **Identified Failure**: In [TableFilterSelect.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableFilterSelect.jsx), selecting any filter option dispatched a synthetic event `{ target: { value, name }, currentTarget: ... }`. When [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) passed `onChange={setDateFilter}`, `setDateFilter` stored the event object directly into state. Consequently, `<TableFilterSelect value={dateFilter}>` received the object and evaluated `displayLabel = value`, causing React to throw `Uncaught Error: Objects are not valid as a React child (found: object with keys {target, currentTarget})`.
+  - **Bulletproof `cleanValue` & `displayLabel` Resolution**:
+    - In [TableFilterSelect.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableFilterSelect.jsx), added safe resolution: `cleanValue` automatically unpacks `value?.target?.value ?? value` if an event object is received.
+    - Guaranteed `displayLabel` always returns a string (matching option label, clean string, or `effectivePlaceholder`), strictly preventing non-primitive objects from being rendered into JSX.
+  - **Sanitized Callback Handlers**:
+    - In [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx), wrapped all 4 filter callbacks (`dateFilter`, `bdeFilter`, `sourceFilter`, `statusFilter`) with clean value extraction (`e?.target ? e.target.value : e`) and reset pagination to page 1 on filter changes.
+- **FRD-Compliant Dynamic Filtering**:
+  - Implemented dual-layer filtering across both API query parameters (`fetchTeamPerformanceReport` & `fetchLeadSourceAttributionReport`) and client-side reactive filtering in `filteredTeamRows` and `filteredSourceRows`.
+  - Selecting any BDE (e.g. `Dhruv`, `Kishan`, `Rohan Sharma`, `Sarah Jenkins`), Date Range (`This Quarter`, `This Month`, etc.), or Lead Channel instantly updates both the table rows and execution totals (`TOTAL EXECUTION | leads | conversion | pipeline | won revenue`) in real-time.
+
+
+## Team Member Deactivation Modal & Workload Reassignment Dropdown Polish (24/11/2026)
+
+- **FRD-Compliant Workload Reassignment Scoping (FRD Section 11.25)**:
+  - In [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx) and [ViewMemberDrawer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/team/ViewMemberDrawer.jsx), restricted the reassignment roster strictly to active sales personnel (`BDE`, `Sales Executive`, `Senior Sales Executive`, and `Sales Manager`).
+  - **Eliminated Administrative Non-Sales Accounts**: Excluded administrative personnel (`Arthur Pendelton (CRM Admin)`, `Super Admin`, etc.) who do not manage sales pipelines or customer deals.
+  - Automatically excludes the member currently being deactivated and any inactive team members.
+  - Added empty state feedback when no other active sales colleagues are available to receive transferred workloads.
+- **Eliminated Dropdown Menu Button Collision**:
+  - Resized the deactivation modal container from a cramped `max-w-md` box to a spacious, balanced dialog (`max-w-[500px] p-6`).
+  - Restructured the internal workload card with a dedicated 2-column metrics summary (`Active Leads to Transfer`, `Open Deals to Transfer`), providing generous vertical clearance so floating dropdown options never obscure or collide with the bottom `Cancel` and `Confirm Deactivation` action buttons.
+- **High-Contrast Dropdown Menu Surface & Removed Ugly Blue Text Highlight**:
+  - In [DropdownInput.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/inputs/DropdownInput.jsx), removed `inputRef.current?.select()`, eliminating the harsh native browser blue text selection highlight that appeared when focusing the dropdown input.
+  - Replaced borderless grey dropdown menu styling (`bg-gray border-none`) with a crisp, high-contrast flat surface: `bg-white-100 border border-stroke rounded-[7px]`, ensuring razor-sharp boundary definition and effortless readability against any card background (Rule #13, Rule #20, Rule #21).
+  - In [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx), styled the reassignment combobox input with `bg-white-100 border-b-2 border-stroke/80` for elevated visual hierarchy inside the grey workload card.
+- **Enterprise Modal Architecture Alignment**:
+  - Standardized the dialog header with a circular alert badge (`AlertTriangle`, `bg-alert/10 text-alert`), title, employee metadata subtitle (`{name} · {role}`), and top-right `X` close control matching [QuotationApprovalModal.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/quotations/QuotationApprovalModal.jsx).
+
+
+## Mobile Viewport & Cross-Tab Data Table Responsive Optimization (24/11/2026)
+
+- **Eliminated Mobile Table Horizontal Squishing & Single-Letter Word Wrapping**:
+  - **Root Cause Resolution**:
+    - Discovered and removed an intrusive CSS rule in `src/index.css` (`.crm-data-table-cell .truncate`) that forcibly applied `overflow: visible !important; overflow-wrap: anywhere; text-overflow: clip !important; white-space: normal !important;`. This rule was overriding standard truncation and causing names and text (e.g. `Hemang Chavda`, `Acme Global Solutions`, `EMP-002`) to break vertically character-by-character on narrow mobile viewports.
+    - Fixed [DataTable.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx) table sizing logic: `responsiveMinWidth` is now strictly enforced on the `<table>` element (`minWidth: Math.max(minWidth || 0, responsiveMinWidth || 780)`), preventing tables with 7–9 columns from collapsing into the 375px mobile screen.
+    - In `DataTable.jsx`, removed `[overflow-wrap:anywhere]` from default cell formatting and attached `minWidth: columnWidth` to `<th ...>` headers, guaranteeing each column its minimum readable pixel allocation.
+- **Hardware-Accelerated Native Mobile Touch Scrolling**:
+  - Configured `overscroll-x-contain` and `[-webkit-overflow-scrolling:touch]` on `.data-table-viewport` in [DataTable.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx) and the inner container of [TableContainer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableContainer.jsx).
+  - Users on iOS Safari and Android Chrome can smoothly swipe horizontally across all columns with natural inertia, while sticky columns (`Code` / `EMP-...`) remain cleanly anchored on the left with solid backgrounds.
+- **Responsive 3-Column KPI Metric Row on Mobile**:
+  - In [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx), transformed the top summary cards from vertically stacked full-width blocks (`grid-cols-1`) into a compact, responsive 3-column row (`grid-cols-3 gap-2 sm:gap-3`, `p-2 sm:p-3.5`). All 3 metrics (`Total Members`, `Active Members`, `Inactive Members`) now fit side-by-side on mobile, saving over 180px of vertical space and keeping the data table visible above the fold.
+- **Mobile Responsive Tab Controls & Pill Switchers**:
+  - In [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx), optimized the `Team Performance` and `Lead Sources` tab switcher to `w-full sm:w-auto` with `flex-1` distribution on mobile, and enabled smooth horizontal touch scrolling on both analytics tables.
+  - In [PillSwitcher.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/configuration/PillSwitcher.jsx) and [EditProfile.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/EditProfile.jsx), added `max-w-full overflow-x-auto no-scrollbar` to prevent tab buttons from breaking or causing horizontal layout overflow.
+
+
+## Login Page 100% Viewport Optimization & Responsive Glassmorphic Card Alignment (24/11/2026)
+
+- **Eliminated Overflow Clipping on 100% Scale Laptop Screens**:
+  - In [AuthLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/AuthLayout.jsx), resolved the issue where the left-hand visual quote card and skyscraper background image (`Frame 172.png`) were cut off at the bottom of the viewport.
+  - Replaced fixed, oversized outer padding (`p-16` / 128px vertical) with responsive scaling (`p-8 xl:p-12 2xl:p-14`).
+  - Added a soft contrast overlay (`bg-primary/30 mix-blend-multiply`) ensuring architectural details and typography remain crisp and visible.
+- **Optimized Glassmorphism Quote Card**:
+  - Restructured the bottom quote card from an oversized `p-10 md:p-12` container down to a sleek, compact glass card (`p-5 xl:p-6 2xl:p-7 rounded-2xl xl:rounded-3xl max-w-xl`).
+  - Resized Quote icons from `45px` to a balanced `24px`, and adjusted paragraph text to `text-xs sm:text-sm xl:text-base 2xl:text-lg`.
+  - The quote card now sits comfortably in the lower third with ample breathing room, exposing the full enterprise skyscraper graphic without any vertical cutoff.
+- **Centered Right-Hand Form Panel**:
+  - In [LoginForm.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/auth/LoginForm.jsx), [ForgotPasswordForm.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/auth/ForgotPasswordForm.jsx), and [NewPasswordForm.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/auth/NewPasswordForm.jsx), replaced bloated `pt-[40px] pb-[72px]` padding with balanced `py-6 px-6 sm:px-12` and centered the form vertically (`flex-1 flex flex-col justify-center`).
+  - The entire page (brand header, background architecture, quote card, input fields, and copyright footer) fits 100% inside standard laptop viewports without scrolling or clipping.
+
+## Unified Toast Error Notifications & Removal of Bulky Table Error Banners (24/11/2026)
+
+- **Eliminated Bulky Inline Error Banners Across All Tables**:
+  - Removed the oversized, intrusive `{error && <div role="alert" ...>}` pink/red alert banner (`mx-4 mt-3 py-3`) from all CRM directory modules:
+    - [Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx)
+    - [Clients.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Clients.jsx)
+    - [Contacts.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Contacts.jsx)
+    - [Deals.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Deals.jsx)
+    - [Quotations.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Quotations.jsx)
+    - [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx)
+    - [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx)
+  - Tables now preserve their clean, medium visual vertical spacing, header alignments, and border styles without being squeezed or pushed down by bulky warning strips.
+- **Centralized Toast-Based Error Reporting**:
+  - Connected `useToast()` to display transient failures (such as `502 Bad Gateway`, server restarting, or offline states) in non-intrusive floating toasts with auto-dismissal.
+  - In [api.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/api.js), converted raw `API Error: 502` into user-friendly diagnostic text: *"Backend service is unreachable (502). Please ensure server is running."*
+- **Preserved Table & Empty State Integrity**:
+  - When records fail to load due to a connection break, the `DataTable` gracefully renders a concise message (*"Unable to load records. Please check connection and retry."*) while keeping all table columns and toolbar filters intact.
+
+## 100% Dynamic Telemetry, Zero Dummy Fallback & Senior Error/Empty State Architecture (24/11/2026)
+
+- **Eliminated Dummy Data Fallbacks (100% Dynamic Backend Data)**:
+  - In [teamService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/teamService.js), removed `INITIAL_SALES_TEAM_DATA` fallback import and hardcoded member arrays (`Emily Carter`, `Raj Patel`, etc.). All data is now 100% dynamically sourced from the backend `/crm/team` API.
+  - In [reportsService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/reportsService.js), ensured errors cleanly propagate so UI components can handle genuine server states rather than masking failures.
+- **Senior Developer Graceful Error State Architecture (502 & Network Failures)**:
+  - Replaced crude error banners and raw `API Error: 502` text with structured, senior-developer error containers in [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) and [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx).
+  - Features circular alert badge (`AlertTriangle`), clear heading (`Reporting Service Temporarily Unavailable (502)`), informative explanation, and actionable "Try Again" (`RefreshCw` with live spinner) + "Reset Filters" controls.
+  - Suppresses empty table footers and pagination controls during error states.
+- **Structured Zero-Data Empty States & Summary Row Cleanup**:
+  - Solved the awkward footer table display in [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx): the summary `<tfoot>` (`TOTAL EXECUTION (0 BDES) | ... | ₹0 | TEAM TOTAL`) is now strictly rendered **only when active data rows exist** (`filteredTeamRows.length > 0` / `filteredSourceRows.length > 0`).
+  - Added dedicated, centered empty states with contextual icons (`User` for Team, `Globe` for Channels), clean headings, helpful hints, and a quick "Clear all filters" button when filters are active.
+  - Suppressed redundant `0 out of 0` pagination controls when data is empty.
+
+## Lead Form Flow Reordering & Role-Based BDE Routing (24/11/2026)
+
+- **Optimized Section Hierarchy**:
+  - Reordered structured section cards in [AddLeadDrawer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/leads/AddLeadDrawer.jsx) to ensure a logical information flow:
+    1. **Primary Contact Information** (Card 1, `z-30`): Stakeholder Name, Designation, Work Email, Contact Phone.
+    2. **Organization Details & Commercial Scope** (Card 2, `z-25`): Company Name, Industry, Headcount Scale, Website, Expected Deal Value, and Business Requirement / Project Scope.
+    3. **Lead Classification & BDE Assignment** (Card 3, `z-20`): Moved **after** Organization Details; houses Lead Code, Stage, Priority, Origination Channel / Lead Source, and Product Interest.
+    4. **Geographical & Address Details** (Card 4, `z-15`): Office Street Address, Country, State, City, Postal PIN.
+    5. **Supporting Documentation** (Card 5, `z-10`): Attached documents list & upload dropzone.
+- **Role-Conditioned BDE Assignment Routing**:
+  - Connected `useSelector((state) => state.auth)` to dynamically inspect user role (`sales` / `admin` vs `bde`).
+  - **Sales Manager & Admin View**: The **Assign to BDE / Sales Executive** dropdown is visible and fully functional, allowing managers to allocate prospects across the team roster.
+  - **BDE View**: The field is cleanly suppressed from the UI so BDEs cannot reassign leads; newly created leads automatically bind to their own creator ID.
+- **Common Full-Page Form Design ([LeadForm.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/LeadForm.jsx))**:
+  - Synchronized `/leads/:id/edit`, `/leads/new`, and `/leads/:id/view` (`http://localhost:5173/leads/3/edit`) with standardized top back navigation (`[ Back to Leads ]`), breadcrumb trail, and sticky action buttons (`Save Changes`, `Convert Lead`, `Deactivate Lead`).
+
+
+## Report & Analytics Single-Line Filter Toolbar & Leads Table Theme Alignment (24/11/2026)
+
+- **Leads Table Architecture & CRM Theme Alignment**:
+  - Re-engineered [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) to match the Leads table structure (`TableContainer`, flat white card, borderless table header strip, alternating row hover, and bottom pagination).
+  - Cleaned up page clutter: eliminated `REPORT_ID: SM-RPT-01`, `Synced · Data Sync: Real-time Reporting Engine (Updated 1m ago)`, `Audit Protocol: SOC-ISO-27001 compliant`, and redundant duplicate title blocks.
+- **Unified Single-Line Filter & Action Toolbar**:
+  - Consolidated all controls into a single horizontal toolbar row matching [Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx):
+    - Left side: Live search input (`Search BDE or channel...`) and a segmented report toggle (`Team Performance` / `Lead Sources`).
+    - Right side: `Date Range`, `By BDE`, `By Lead Channel`, and `By Status` searchable dropdowns via [TableFilterSelect.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableFilterSelect.jsx), animated [ResetFilterButton.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/buttons/ResetFilterButton.jsx), and [ExportButton.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/buttons/ExportButton.jsx) for CSV downloads.
+  - Dropdowns trigger instant live data filtering without needing a separate 'Apply Filters' button.
+- **TopHeader Synchronization**:
+  - Restored standard [SalesLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/SalesLayout.jsx) top header metadata (`Report & Analytics` title and operational subtitle) so the page matches `Lead Management`, `My Accounts`, and other primary CRM modules seamlessly.
+- **Strict Rules Adherence**:
+  - Zero drop-shadows (Rule #13), circular borderless avatars (Rule #24), 7px UI radius with 2px bottom border `border-b-2 border-stroke/80` (Rule #20), and `DD/MM/YYYY` date format (Rule #22).
+
+
+## Report & Analytics UI Polish, BDE Scoping & Dropdown Overlay Fix (24/11/2026)
+
+- **Lead Form Dropdown Overflow & Stacking Fix**:
+  - In [AddLeadDrawer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/leads/AddLeadDrawer.jsx), replaced restrictive `overflow-hidden` with `overflow-visible relative` across all 5 structured section cards (`Lead Classification & BDE Assignment`, `Primary Contact Information`, `Organization Details`, `Geographical Details`, `Supporting Documentation`).
+  - Added hierarchical cascading z-indexes (`z-30` down to `z-10`) so that floating dropdown menus (such as `Origination Channel / Lead Source` and `Primary Product Interest`) render cleanly above lower section cards without any clipping.
+- **Team Performance Report BDE Role Scoping**:
+  - In `G-Axis-Backend/modules/crm/reports/reports.service.js`, enhanced `getTeamPerformanceReport` and `getFilterOptions` to exclude administrative accounts (`CRM Admin`, `Admin`, `Super Admin`) and supervisory accounts (`Sales Manager`) from the BDE operational roster.
+  - The BDE performance table now strictly displays direct reporting BDEs (`Sarah Jenkins`, `Dhruv`, `Rohan Sharma`), perfectly aligning with the supervisory scope and FRD Section 10 specification.
+- **Header Synchronization & Common Back Navigation**:
+  - In [SalesLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/SalesLayout.jsx), suppressed duplicate top-level title rendering on `/analytics` routes to prevent redundant stacked headers.
+  - In [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx), integrated the standard [BackButton.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/buttons/BackButton.jsx) alongside the breadcrumbs (`Sales Operations > Reports & Analytics > Management Overview`) allowing seamless navigation back to Dashboard.
+- **CRM Table Structure & Searchable Filter Integration**:
+  - Replaced native `<select>` controls in the horizontal filter matrix with [TableFilterSelect.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableFilterSelect.jsx) providing flat, square-surfaced, type-ahead searchable dropdowns (Rule #16, Rule #20, Rule #21).
+  - Standardized table header strips with borderless cells, outer rounded corners (`rounded-l-[7px]`, `rounded-r-[7px]`), circular borderless avatars (Rule #24), and styled `View >` action buttons.
+
+
+## Lead Form Section-Wise Architecture & Dynamic BDE Assignment (24/11/2026)
+
+- **Dynamic BDE Assignment Option**:
+  - Connected [AddLeadDrawer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/leads/AddLeadDrawer.jsx) to `fetchTeamMembers({ status: 'Active' })` to dynamically populate the **Assign to BDE / Sales Executive** dropdown with active sales executives (e.g., `Sarah Jenkins (EMP-003)`, `Marcus Vance (EMP-002)`, `Dhruv (EMP-105)`).
+  - Updated [leadsService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/leadsService.js) `mapLeadToApi` to forward `assignedTo` to the backend `lds_assigned_to` column on both create and update.
+- **Section-Wise Structured Card Architecture**:
+  - Redesigned the lead form from an unstructured flat list into five distinct, enterprise-grade section cards:
+    1. **Lead Classification & BDE Assignment**: Lead Code (for edit/view), Assigned BDE / Sales Executive dropdown, Lead Stage (`New`, `Contacted`, `Qualified`, `Proposal`, `Negotiation`, `Won`, `Lost`), Priority Level, Origination Channel / Source, and Primary Product Interest.
+    2. **Primary Contact Information**: Full Name, Job Designation, Work Email Address, and Contact Number with country selector.
+    3. **Organization Details & Commercial Scope**: Organization / Company Name, Industry Vertical, Employee Headcount Scale, Company Website, Expected Deal Value (`₹`), and a dedicated multi-line `TextAreaInput` for Business Requirement / Project Scope.
+    4. **Geographical & Address Details**: Street Address, Country, State, City, and Postal Code.
+    5. **Supporting Documentation**: Attached documents list with download, preview, and delete triggers alongside drag-and-drop `UploadDropzone` (PNG, JPG, PDF up to 5MB, max 10 files).
+  - **Full-Page Shell Enhancement ([LeadForm.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/LeadForm.jsx))**:
+    - Added breadcrumb trail (`Lead Management > Add New Lead / Edit Lead`), clean page header, and sticky action footer with Back, Deactivate Lead, Convert Lead, and Save Lead.
+  - **Rules Adherence**: Compliant with 0 drop-shadows (Rule #13), shared 7px radius token with 2px bottom borders `border-b-2 border-stroke/80` (Rule #20), and strict `DD/MM/YYYY` date format (Rule #22).
+
+## Report & Analytics Management Unified Specification (Figma / Stitch & FRD Section 10) (24/11/2026)
+
+- **Unified Dual-Section Management Architecture**:
+  - Re-architected [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) to present **both core operational telemetry sections simultaneously** on a single unified screen as specified in the Stitch / Figma reference (`Report & Analytics Management - Sales Manager`):
+    1. **Top Header & Breadcrumbs**:
+       - Hierarchical trail: `Sales Operations > Reports & Analytics > Management Overview`.
+       - Title: `Reports & Analytics Management` with upcoming phase footnote.
+       - Dynamic pill badge: `SUPERVISORY SCOPE: X BDEs // Y Sources` reflecting live assigned count.
+    2. **Horizontal Filter Matrix**:
+       - Clean 4-filter grid controls: `DATE RANGE` (Fiscal Quarter, All Time, Month, Year), `ASSIGNED BDE` (Direct team roster), `LEAD CHANNEL` (Lead sources), and `PIPELINE STATUS` (New, Contacted, Qualified, Won, Lost).
+       - Quick action triggers: `Apply Filters` (blue), `Reset` (restore defaults), and `Export CSV`.
+    3. **Scope Information Strip**:
+       - Context banner: `Scope: Showing X Direct Reporting BDEs across Y Verified G-CRM Lead Sources` with `MATCH CRITERIA: STRICT (ACTIVE TEAM ONLY)`.
+    4. **Section #1 // TEAM PERFORMANCE REPORT**:
+       - Executive roster table displaying BDE Name, Avatar with initials, Code badge (`EMP-xxx`), territory/tier subtext, Leads Handled, Conversion Rate % with animated progress bar, Pipeline Value (`₹`), and Won Revenue (`₹`).
+       - Bottom Total Execution row summarizing total team leads, average conversion rate, total pipeline, and total won revenue.
+       - `View >` button per row opening the detailed drill-down drawer.
+    5. **Section #2 // LEAD SOURCE ATTRIBUTION & OUTCOME FUNNEL**:
+       - Origination channel analysis with funnel steps indicator (`Lead Source > Qualified Leads > Deals > Won Deals > Revenue`).
+       - Channel-wise rows featuring channel icons, `CHANNEL_ID`, Leads Intake, Qualified Leads (% intake), Deals Created, Won Deals, and Attributed Revenue (`₹`).
+       - Bottom Aggregated Total row summarizing all active marketing/sales channels.
+    6. **Bottom Compliance & Status Footer**:
+       - Live synchronization indicator: `Synced · Data Sync: Real-time Reporting Engine (Updated 1m ago)` with green pulsing beacon.
+       - Security compliance note: `Audit Protocol: SOC-ISO-27001 compliant`.
+    7. **Slide-Out Drill-Down Drawer**:
+       - Interactive reconciliation drawer displaying underlying leads and converted deals mapped directly to that executive or channel.
+
+## Report & Analytics Module Architecture & API Integration (24/11/2026)
+
+- **Complete FRD CRM-028 & Section 10 Alignment**:
+  - Implemented the complete **Report & Analytics** module according to the g-CRM Functional Requirement Document (V1.1).
+  - Built backend service, controller, and route layers under `modules/crm/reports/*` in `G-Axis-Backend`:
+    - `GET /api/v1/crm/reports/funnel-kpis`: Real-time aggregate telemetry delivering Top Leads Intake, Qualified Leads (with drop-off rate %), Deals Created (with total pipeline value), Closed Won Deals (with stalled/lost count), and Attributed Revenue (with average deal size).
+    - `GET /api/v1/crm/reports/team-performance`: Paginated sales executive performance report displaying BDE Code (`EMP-xxx`), Name, Avatar, Leads Handled, Conversion Rate %, Pipeline Value, and Won Revenue.
+    - `GET /api/v1/crm/reports/lead-source-attribution`: Attribution and outcome funnel report across 7 channels (Inbound Demo, Website, Partner Referral, LinkedIn, Event, Cold Outreach) displaying intake, qualified count, deals created, won deals, attributed revenue, and win rates.
+    - `GET /api/v1/crm/reports/drilldown/:type/:identifier`: Interactive reconciliation endpoint returning underlying leads and converted deals for any specific executive (`bde`) or attribution channel (`leadSource`).
+    - `GET /api/v1/crm/reports/filter-options`: Dynamic metadata endpoint delivering active lead sources, date ranges, and executive rosters.
+    - `GET /api/v1/crm/reports/team-performance/export` & `GET /api/v1/crm/reports/lead-source-attribution/export`: CSV generation endpoints with standard attachment headers.
+  - Built frontend API service [reportsService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/reportsService.js) and integrated into [ReportAnalytics.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx).
+  - **Interactive Drill-Down Drawer**: On clicking the `ViewBtn` for any executive or channel, opens a right-side drawer showing telemetry totals, individual lead cards with creation dates in `DD/MM/YYYY`, and deal cards with values in `₹` and stage indicators.
+  - **Role-Based Telemetry Scoping**: Supports CRM Admin (`admin@gitakshmi.com` / `Admin@123`) seeing global multi-branch performance and Sales Manager (`marcus@gitakshmi.com` / `Admin@123`) viewing authorized sales team performance.
+  - **Strict Rules Adherence**: 100% Flat border design without drop-shadows (Rule #13), 7px UI radius token with 2px bottom border `border-b-2 border-stroke/80` (Rule #20), and strict `DD/MM/YYYY` date format (Rule #22).
+
+## Mobile & Cross-Device UI Enhancements (24/11/2026)
+
+- **Mobile Data Table Sizing & Header Visibility**:
+  - Fixed mobile table viewport collapse where "Showing 1 out of 1 Entries" and "Showing 2 out of 2 Entries" appeared squeezed or without rows on small screens.
+  - Standardized minimum heights and responsive proportions across `TableContainer.jsx` and `DataTable.jsx`, ensuring columns remain fully legible on mobile devices without crushing or vertical collapse.
+- **Top Header Profile Dropdown Positioning**:
+  - Adjusted dropdown menu alignment in `TopHeader.jsx` to prevent overflow or clipping off the right edge of mobile screens.
+- **Monthly vs Yearly Revenue Filter Layout**:
+  - Restructured `Monthly vs Yearly Revenue` header controls in `Dashboard.jsx` and `BarChart.jsx` so the `[Monthly] Yearly` toggle and the `2025` year dropdown align side-by-side in one compact row on mobile screens.
+
+## Team Service Model Import Architecture Standardization (24/11/2026)
+
+- **Standardized Model Import Flow in `team.service.js`**:
+  - Eliminated `const modelsProxy = require('../../../database/models');` and the runtime `resolveModels()` helper from [team.service.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G-Axis-Backend/modules/crm/team/team.service.js).
+  - Aligned model imports to match the standard convention established across `quotations.service.js`, `leads.service.js`, and `deals.service.js`:
+    ```javascript
+    const {
+      CoreUser,
+      CoreRole,
+      CoreUserRole,
+      CrmLead,
+      CrmDeal,
+      CrmAccount,
+      CrmContact,
+      CrmFollowup,
+      CoreAuditLog
+    } = require('../../../database/models');
+    ```
+  - Removed all redundant inline `resolveModels()` calls across `listTeamMembers`, `getTeamMember`, `createTeamMember`, `updateTeamMember`, and `deactivateTeamMember`.
+
+## CRM Code Standardization & Sequential ID Architecture (23/11/2026)
+
+- **Eliminated `GG_` Legacy Prefixes & Standardized Enterprise Identifiers**:
+  - Replaced legacy `gg_account_`, `gg_lead_`, `gg_deal_`, and `gg_quote_` code prefixes across both backend and client with enterprise standard conventions:
+    - **Accounts**: `ACC-0001`, `ACC-0002`, `ACC-0003`... (migrated existing `gg_account_001` to `ACC-0002`).
+    - **Leads**: `LD-0001`, `LD-0002`, `LD-0003`... (migrated existing `gg_lead_001` to `LD-0003`).
+    - **Deals**: `DL-0001`, `DL-0002`... (migrated existing `gg_deal_001` to `DL-0001`).
+    - **Quotations**: `QT-0001`, `QT-0002`... (migrated existing `gg_quote_001` to `QT-0001`).
+    - **Contacts**: `CNT-0001`, `CNT-0002`...
+    - **Employees**: `EMP-001`, `EMP-002`, `EMP-003`, `EMP-104`, `EMP-105`...
+  - In `moduleCode.helper.js`, configured canonical mapping in `PREFIX_MAP` and atomic sequence management in `crm_code_sequences`.
+- **Eliminated Random UUIDs (`d90d9579-...`) in Primary Keys**:
+  - Replaced `randomUUID()` across CRM model creation services (`leads.service.js`, `deals.service.js`, `quotations.service.js`, `team.service.js`) with atomic sequential integer ID resolution via `getNextSequenceId()`.
+  - Future created records automatically receive clean, continuous sequential IDs (`1`, `2`, `3`, `4`, ...).
+  - Existing database records in `org_gitakshmi` were fully migrated:
+    - `crm_accounts`: `d90d9579-a8fc-45f2-a1b7-de829d34f08d` -> `2`
+    - `crm_leads`: `b70ab6ae-b87f-4477-8d2c-4b50cfa2e501` -> `3`
+    - `crm_deals`: `d43b5a27-de53-44f5-93f2-5714b5d7702f` -> `1`
+    - `crm_contacts`: `7fe5140b-8227-4f96-9c41-ae0e01b2ad29` -> `2`
+    - `crm_quotations`: `e8d7912a-3e36-4af7-a462-7747d3bc27fc` -> `1`
+    - `core_users`: `4aa5dd5f-...` (Rohan Sharma) -> `4`, `fbb2af5b-...` (Dhruv) -> `5`.
+  - Updated all foreign key relations (`deal_account_id`, `cnt_account_id`, `quo_deal_id`, `quo_account_id`, `url_user_id`).
+- **Standardized Employee Code Rendering (`EMP-xxx`)**:
+  - Assigned `usr_employee_code` in `core_users` for Marcus Vance (`EMP-002`) and Sarah Jenkins (`EMP-003`), eliminating bare numerical fallback (`2` and `3`).
+  - Added `formatEmployeeCode` in both [team.service.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G-Axis-Backend/modules/crm/team/team.service.js), [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx), and [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx) ensuring all employee codes display formatted as `EMP-xxx` (e.g., `EMP-001`, `EMP-002`, `EMP-003`, `EMP-104`, `EMP-105`).
+- **Joi Validation Updates**:
+  - Relaxed strict UUID-only validations in `accounts.validation.js`, `leads.validation.js`, `deals.validation.js`, `quotations.validation.js`, and `contacts.validation.js` to accept both sequential integer IDs and UUIDs.
+
+## Data Table Viewport & Column Width Optimization (Elimination of Table Bottom Scrollbar) (23/11/2026)
+
+- **Eliminated Thick Horizontal Bottom Scrollbar Across Data Tables**:
+  - **Root Cause**: The data table wrapper was previously calculating an arbitrary `minWidth` (e.g., 1315px for Leads) based on raw sum of column width hints, and `div.data-table-viewport` lacked scrollbar suppression classes. On standard 1080p, 1366x768, and scaled laptop screens, this forced a thick native browser horizontal scrollbar to appear immediately above the pagination bar ("Showing 2 out of 2 Entries"), pushing important columns (such as `Created Date` and `Actions`) off-screen.
+  - **Fix & Responsive Rebalancing**:
+    - **Global Scrollbar Suppression**: Added both `table-scrollbar` and `no-scrollbar` classes to `data-table-viewport` in [DataTable.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx) and refined `style={{ minWidth: fitContent ? minWidth : (minWidth || undefined), width: fitContent ? 'max-content' : '100%' }}` so default tables stretch smoothly to 100% of their container width without forcing overflow.
+    - **Proportional Column Widths ([Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx))**: Rebalanced all 8 columns (`Code: w-[110px]`, `Lead Name: w-[155px]`, `Company Name: w-[165px]`, `Stage: w-[130px]`, `Priority: w-[110px]`, `Quick Contact: w-[95px]`, `Created Date: w-[110px]`, `Action: w-[155px]`), totaling ~940px. All 8 columns now fit side-by-side cleanly on desktop screens without clipping or horizontal overflow.
+    - **Proportional Column Widths ([Deals.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Deals.jsx))**: Rebalanced all 9 columns (`Code: w-[110px]`, `Deal Name: w-[140px]`, `Account: w-[125px]`, `Owner (BDE): w-[130px]`, `Expected Value: w-[115px]`, `Stage: w-[130px]`, `Expected Close Date: w-[125px]`, `Probability: w-[90px]`, `Action: w-[90px]`), totaling ~1055px.
+    - **Proportional Column Widths ([Clients.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Clients.jsx))**: Rebalanced all 8 columns (`Code: w-[110px]`, `Account Name: w-[170px]`, `Industry: w-[130px]`, `Assigned BDE: w-[130px]`, `Stakeholders: w-[100px]`, `Pipeline Deals: w-[160px]`, `Created Date: w-[110px]`, `Action: w-[90px]`), totaling ~1005px.
+  - **Rules Adherence**: Compliant with flat border design (Rule #13), 7px UI radius token (Rule #20), and strict date format `DD/MM/YYYY` (Rule #22).
+
+## Comprehensive Settings Page UI & Architecture Redesign (23/11/2026)
+
+- Completely redesigned [Settings.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Settings.jsx) to replace isolated, placeholder-filled blocks with a cohesive, enterprise-grade architecture:
+  - **Account Management & Security**: Quick navigation cards for Personal Profile Details, Password & Credentials update, and active Two-Factor Authentication (2FA) status with SSO badge.
+  - **Appearance & Display**: Eliminated dummy "Lorem Ipsum" text, replacing it with a theme selection dropdown (`System Default`, `Light Mode`, `Dark Mode`) and a compact table density toggle with real-time toast feedback.
+  - **Granular Notification Preferences**: Configured individual toggles for In-App Banner Alerts, Lead Assignment Alerts, Deal & Quotation Milestones, and Daily Summary Email Digests.
+  - **System Regional Localization**: Structured controls for Time Zone (`Asia/Kolkata IST`, `UTC`, `EST`, `PST`, `GST`, `SGT`), Language, Currency Display (`₹ INR`, `$ USD`, `€ EUR`, etc.), and strict date standard (`DD/MM/YYYY` per Rule #22).
+  - **Active Device Sessions & Security Audit**: Interactive session cards distinguishing the current device from remote browsers with IP, location, and device icons, featuring individual session termination and 1-click "Log out all other devices" functionality.
+  - **Strict Rules Adherence**: 100% flat border-only policy (`border-b-2 border-stroke/80`, 0 drop-shadows per Rule #13), 7px radius token (`rounded-[7px]` per Rule #20), and hover tooltips for all interactive actions (Rule #14).
+
+## Mobile Dashboard Revenue Switcher Single-Row Layout (23/11/2026)
+
+- In [Dashboard.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Dashboard.jsx) and [BarChart.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/charts/BarChart.jsx), optimized the "Monthly vs Yearly Revenue" card header for mobile devices:
+  - Placed the `[Monthly | Yearly]` segmented pill switch and the `[ 2025 ∨ ]` year dropdown side-by-side in a **single, unified row** (`flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto flex-nowrap`).
+  - Added `!w-auto shrink-0 min-w-[76px]` to the year filter dropdown to prevent full-width stretching and eliminate vertical 3-row stacking on mobile screens.
+
+## Mobile Responsive Viewport & Data Table Visibility Standardization (23/11/2026)
+
+- **Mobile Viewport Overflow & Missing Table Content Fix**:
+  - **Root Cause**: On mobile screens (iPhone / Android), the CRM header, mobile page header, and vertical stack of KPI cards (`StatCard`s, e.g. 5 stacked cards in Deals, 3 stacked cards in Accounts) consumed all available vertical height. Because `<main>` in [SalesLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/SalesLayout.jsx), [AdminLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/AdminLayout.jsx), and [BdeLayout.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/layouts/BdeLayout.jsx) was set to `overflow-hidden` for main list routes, the layout had no vertical scroll, compressing [TableContainer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableContainer.jsx) to 0 height. This caused table rows (e.g., "Showing 1 out of 1 Entries" or "Showing 2 out of 2 Entries") to be squished and completely hidden from view.
+  - **Layout Fix**:
+    - Updated `<main>` in all 3 layouts to `max-md:overflow-y-auto md:overflow-hidden p-2 sm:p-2.5 md:p-3`, enabling natural vertical scrolling on mobile and tablet devices while retaining strict fixed viewport ergonomics on desktop.
+    - Updated [TableContainer.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableContainer.jsx) with `max-md:min-h-[420px]` and table body with `max-md:min-h-[300px]`, guaranteeing table rows are fully rendered and visible on all screen sizes.
+    - Added `max-md:min-h-fit` to page containers across [Deals.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Deals.jsx), [Clients.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Clients.jsx), [Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx), [Contacts.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Contacts.jsx), [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx), [StaffManagement.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/StaffManagement.jsx), and [Quotations.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Quotations.jsx).
+- **Mobile Profile Capsule Dropdown Alignment**:
+  - In [TopHeader.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/header/TopHeader.jsx), updated the dropdown menu positioning from `left-0 right-0 w-full` to `right-0 w-40 min-w-[150px]`, preventing mobile cutoff and ensuring "Edit Profile" and "Logout" render cleanly without awkward text wrapping.
+
+## Filter Dropdown Deduplication & Data Table Alignment Standardization (23/11/2026)
+
+- **Filter Dropdown Duplicate "All Status" / "All Role" Resolution**:
+  - In [TableFilterSelect.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/TableFilterSelect.jsx), resolved the bug where duplicate "All Status" items were rendered when options arrays included `{ value: 'All', label: 'All Status' }`.
+  - Upgraded option deduplication to intelligently detect any option representing the reset/"All" choice (`opt.value === 'All'`, `opt.value === ''`, label starting with `'by '` or `'all '`, or matching `allLabel`/`placeholder`).
+  - Ensured only **one single, unified "All Status" / "All Role"** button is displayed at the top of the menu with correct active checkmark state.
+- **Data Table Row Alignment & Column Widths**:
+  - In [DataTable.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx), updated table cell vertical alignment from `align-top` to `align-middle`. This vertically centers text (`Contact No`, `Role`, `Leads`, `Deals`, `Status` badge, `Actions`) in alignment with the multi-line profile avatar container.
+  - In [MyTeam.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/MyTeam.jsx), added explicit header width `w-[240px]` to `Executive Name`, constrained email width with `max-w-[170px] truncate block`, and calibrated `Contact No` to `w-[150px] whitespace-nowrap`. This prevents email text from wrapping onto a second line and eliminates overlap between Executive Name and Contact No.
+  - In [StaffManagement.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/StaffManagement.jsx), standardized column widths (`Employee Name: w-[240px]`, `Contact/Manager: w-[160px]`, `Corporate Email: w-[190px]`, `Role: w-[150px]`, `Branch: w-[150px]`, `Status: w-[110px]`) for 100% alignment across all screen resolutions.
+
+## Quick Navigation New Tab Redirection & Dynamic Lead Search Fix (23/11/2026)
+
+- **Quick Navigation New Tab Redirection**:
+  - In [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx), converted the 4 module action buttons (`View Leads`, `View Deals`, `View Accounts`, `View Contacts`) from in-tab client router navigation to `window.open(..., '_blank')`.
+  - When clicking on "View Leads" (or Deals/Accounts/Contacts), the CRM opens the pre-filtered target module in a fresh browser tab with its full search query string pre-applied.
+- **Dynamic Assigned Executive Lead Search Resolution**:
+  - **Backend (`leads.service.js`)**:
+    - Enhanced `leadScope(user)` to permit `Sales Manager`, `Admin`, `CRM Admin`, and `Super Admin` to view and query all leads across their teams rather than restricting visibility exclusively to leads created by or assigned to the manager's own user ID.
+    - Added `{ '$assignedUser.usr_name$': { [Op.like]: term } }` and joined `CoreUser` (`as: 'assignedUser'`) so that searching by sales executive name (e.g., "Sarah Jenkins") matches leads assigned to that executive directly at the SQL level.
+    - Added `assignedTo` query parameter support in `buildLeadWhere`.
+  - **Frontend Client (`leadsService.js` & `Leads.jsx`)**:
+    - Updated `mapLeadFromApi` in [leadsService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/leadsService.js) to preserve `assignedUser` and `assignedUserName`.
+    - Enhanced `matchesSearch` inside [Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx) `useMemo` filter to include `item.assignedUserName` and `item.assignedUser?.usr_name`, preventing client-side filtering from discarding leads returned by the backend search.
+  - **End-to-End Dynamic Verification**:
+    - Verified `Sarah Jenkins` (ID: 3) displays 2 assigned leads (`LD-0001 Acme Global Solutions` and `LD-0002 Zenith Logistics Ltd`). Clicking "View Leads" now opens `/leads?search=Sarah%20Jenkins` in a new tab and dynamically renders both leads.
+
+## Dynamic Staff Management & Quick Navigation Synchronization (23/11/2026)
+
+- **Staff Management Dynamic Integration (CRM Admin - FRD Section 10)**:
+  - Created [staffService.js](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/staffService.js) connecting [StaffManagement.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/StaffManagement.jsx) directly to the backend `/crm/team` API.
+  - When CRM Admin (`admin@gitakshmi.com`) logs in, Staff Management loads live database staff (`Arthur Pendelton`, `Marcus Vance`, `Sarah Jenkins`, `Rohan Sharma`, etc.).
+  - Added live search debounce, role filter (CRM Admin, Sales Manager, BDE, Sales Executive), branch filter, and CSV roster export.
+  - Added `+ Add Staff Member` provisioning modal for Admin onboarding.
+  - Integrated View action button navigating to `/team/:id` for comprehensive telemetry inspection.
+  - Implemented 100% flat border-only tokens and circular borderless avatars (`rounded-full overflow-hidden border-none` per Rule #24).
+- **Module Quick Navigation URL Search Synchronization**:
+  - Updated [Leads.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx), [Deals.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Deals.jsx), [Clients.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Clients.jsx), and [Contacts.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Contacts.jsx) to parse `useSearchParams` (`?search=...`, `?ownerId=...`).
+  - Quick Navigation buttons in [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx) now pass query parameters that dynamically pre-filter records for the selected executive in real-time.
+
+## Team Member Detail Dedicated Full-Page View (23/11/2026)
+
+- **Form Controls & Layout Structure Redesign**:
+  - Replaced nested uneven gray boxes with a clean, structured 2-column grid (`grid grid-cols-1 sm:grid-cols-2 gap-4`) for "Basic Information & Role".
+  - Replaced native unstyled select with the project's standardized searchable `DropdownInput` component with 7px radius, stroke borders, and custom chevron.
+  - Replaced inline phone input with the standardized `PhoneNumber` component featuring country flag selection and removed placeholder (`placeholder=""`) as requested.
+  - Structured fields with uniform labels (`text-xs font-semibold text-black-90`), 40px field height, and clean read-only/display states with semantic icons (`Mail`, `Phone`, `Shield`, `UserCheck`, `MapPin`, `Calendar`).
+- **Scrollable Viewport & Overflow Resolution**:
+  - Configured `isScrollablePage` and `showPageScrollbar` across `SalesLayout.jsx`, `AdminLayout.jsx`, and `BdeLayout.jsx` to recognize `/team/:id`, `/team/:id/view`, `/new`, `/edit`, and `/view` routes.
+  - Adjusted [TeamMemberDetail.jsx](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/TeamMemberDetail.jsx) root layout container with `pb-16` padding and natural content stretch, resolving the scroll cutoff issue so bottom cards ("Basic Information & Role", "Module Quick Navigation", and linked records) are fully scrollable and interactive across all screen resolutions.
+- **Converted View Drawer to Full Dedicated Page (`pages/TeamMemberDetail.jsx`)**:
+  - Replaced `ViewMemberDrawer` slide-over drawer with a 100% flat, full-page design adhering to FRD Section 11.25 and Rule #5.
+  - Registered clean un-prefixed routes `/team/:id` and `/team/:id/view` in `routes/AppRoutes.jsx` under `ProtectedRoute` -> `DynamicLayout`.
+  - Updated `pages/MyTeam.jsx` to navigate to `/team/:id` upon clicking "View" action button or the executive's name and avatar.
+- **UI & Telemetry Features**:
+  - Standard `<BackButton />` navigating back to `/team`.
+  - Identity banner with circular borderless profile photo (`rounded-full overflow-hidden border-none`), employee code, reporting manager (`Marcus Vance`), active territory, and active status badge.
+  - Live 6-card KPI Telemetry grid: Assigned Leads, Active Deals, Conversion Rate (%), Accounts Managed, Linked Contacts, and Pending Tasks.
+  - Corporate Profile Card: Corporate email (with 1-click copy), contact phone, primary CRM role (with inline edit & save), assigned territory, and formatted join date (`DD/MM/YYYY`).
+  - Module Quick Navigation Card: 1-click jump links pre-filtered for the executive across `/leads`, `/deals`, `/clients`, and `/contacts`.
+  - Safe Workload Reassignment Modal: Prevents lead abandonment upon deactivation by allowing the manager to reassign active leads and open deals to active team members.
+  - Strict compliance with flat border-only policy (`border-b-2 border-stroke/80`, `rounded-[7px]`, 0 drop-shadows).
+
+## Deals Directory API Integration (21/11/2026)
+
+- Replaced seeded Deals rows with authenticated, paginated API data. Search, stage/owner filtering, and CSV export use backend Deal endpoints.
+- The list follows FRD Deal Name, Account, Owner, Expected Value, Stage, Expected Close Date, Probability, and View/Edit actions. View/Edit use clean `/deals/:id/view` and `/deals/:id/edit` pages. My Deals currently uses the FRD list view; the Kanban view is deferred.
+- Deal editing maps to backend Deal updates: Deal Name, Stage, Owner, Expected Value, Probability, Expected Close Date, User Count, and Lost Reason. Code and Account are read-only. Linked Lead/Product/Plan/Branch IDs stay outside the form because the client has no corresponding lookup APIs.
+- Pipeline value, weighted forecast, Closed Won value, and win rate come from API aggregates. Awaiting Approvals remains unavailable because the current Deal schema has no approval status.
+
+## Lead Create and Document Preview (21/11/2026)
+
+- Add Lead no longer displays a Lead Code field; existing leads continue to show their API-generated code in View and Edit.
+- The upload area is medium height, and Full Name and Designation share a row on Add New Lead.
+- Saved documents have authenticated View and Download actions. Selected files can also be previewed or downloaded before saving, and their Cancel Upload action removes them from the pending list.
+
+## Contact Directory Updates (20/11/2026)
+
+- The contacts table displays active deal count and summed value from the API; the backend currently associates deals to accounts, so these are account-level totals.
+- Contact edit/view exposes the persisted primary-contact role, and the API enforces a single primary contact per account when a contact is promoted.
+
+## Frontend Validation (20/11/2026)
+
+- Added reusable Yup schemas in `src/utils/validationSchemas.js` and a shared validation result helper in `src/utils/validationUtils.js`.
+- Lead create/edit, lead conversion, contact edit, deal/client/contact/quotation drawers, login, forgot password, and reset password validate values before invoking their save or navigation flow.
+- Lead conversion accepts `DD/MM/YYYY` and `DD-MM-YYYY`, displays the normalized slash format, validates real calendar dates, and sends the API's `YYYY-MM-DD` value.
+- Form validation displays actionable errors beside the affected controls.
+- Yup and Joi validation feedback appears beside the matching field. Invalid submissions scroll to and focus the first invalid field; structured backend field errors are mapped into the same inline messages.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
@@ -14,6 +418,87 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 ## Changelog & Security Updates
+
+### [01/12/2026] Real Backend Multi-Tenant Authentication & Redux-Only User Storage
+- **Multi-Tab Login Flow (`Admin` | `Employee`)**:
+  - Updated [`LoginForm.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/modules/auth/LoginForm.jsx) to match G-Axis Suite and HRMS login screens with `Admin` (Super Admin & Organization Admin) and `Employee` tabs.
+  - Admin tab checks Super Admin first and displays the inline **Select Organization** panel (`requiresOrgSelection`) to sign in as Organization Admin when needed.
+  - Employee tab fetches active organizations from `GET /api/auth/organizations` and requires organization selection upfront.
+- **API Integration (`api.config.js`, `api.js`, `authService.js`)**:
+  - Created [`api.config.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/config/api.config.js) and [`authService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/authService.js) integrated with backend `POST /api/auth/login`, `GET /api/auth/organizations`, and `GET /api/auth/profile`.
+  - Updated [`api.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/api.js) to inject `Authorization: Bearer <accessToken>` from `localStorage` and clear auth state on `401`.
+- **Strict Token-Only Storage & Dynamic API Role**:
+  - Updated [`authSlice.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/store/slices/authSlice.js) and [`authConstants.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/constants/authConstants.js) to store **only** `accessToken` in `localStorage` and remove all legacy `gcrm_role`, `gcrm_user`, `gcrm_token`, `gcrm_auth`, and `last_login_type` keys.
+  - User details, organization, products, flags (`is_super_admin`, `is_org_admin`, `is_employee`), and the dynamic `role` from the login API response are stored strictly in the Redux store.
+  - Added [`useAuth.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/hooks/useAuth.js), JWT hydration + `/auth/profile` sync in [`App.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/App.jsx), and `resolveCrmPanelRole` across [`AppRoutes.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/routes/AppRoutes.jsx), [`Sidebar.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/common/sidebar/Sidebar.jsx), [`TopHeader.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/common/header/TopHeader.jsx), and [`Dashboard.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/Dashboard.jsx).
+### [24/11/2026] Report & Analytics Reusable Architecture Refactoring & Single-Row Toolbar Alignment
+- **Single-Row Toolbar Alignment (`ReportAnalytics.jsx`)**:
+  - Fixed toolbar wrapping issue where switching to the `Lead Sources` tab caused the tab switcher to drop to a second line beneath the search input.
+  - Implemented `flex-nowrap`, `shrink-0`, and responsive search widths (`w-[170px] sm:w-[190px] lg:w-[210px]`) alongside clean `overflow-x-auto no-scrollbar` protection, guaranteeing all search, tab toggles, and filter controls stay locked on the exact same row.
+- **Component Standardization via Global `<DataTable>`**:
+  - Refactored [`ReportAnalytics.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/ReportAnalytics.jsx) to eliminate 400+ lines of custom handwritten HTML `<table>` elements and migrate directly to the global reusable [`DataTable.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx) component.
+  - Added optional, backward-compatible `footer` prop support to [`DataTable.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/Table/DataTable.jsx) to cleanly render table footers (`<tfoot>`) aligned with responsive column widths.
+- **Typography & Visual Consistency Alignment**:
+  - Completely removed screaming `uppercase` headers and monospaced `font-mono` badges (`bg-gray text-black-90/70 border border-stroke px-1.5 py-0.5 rounded-[4px] text-[10px]`) from column headers, employee codes, channel IDs, and totals.
+  - Standardized font styling and casing to 100% match `My Accounts` ([`Clients.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Clients.jsx)) and `Leads` ([`Leads.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Leads.jsx)): standard `Inter` font, Title Case column headers (`Executive Name`, `Code`, `Role`, `Leads Handled`, `Conversion Rate`, `Pipeline Value`, `Won Revenue`, `Action`), and standard text tokens (`font-semibold text-black-90 text-xs`).
+  - Standardized the Drilldown drawer to eliminate `font-mono` and `uppercase` badges, switching to standard capitalized badges and clean text tokens.
+- **Architecture & Rules Compliance**:
+  - Fully complies with Rules #4 (Reusable Components), #5 & #19 (Zero Inline Bloat / Clean Architecture), #6 (Common Design Tokens), #10 (useMemo/useCallback optimizations), #13 (Strict Flat Design), and #24 (Circular Borderless Avatars).
+- **Build Verification**: Clean production build verified with Vite (`npm run build`) with 0 errors.
+
+### [23/11/2026] Sales Manager "My Team" Module: Dynamic API & Full FRD Implementation (11.23, 11.24, 11.25)
+- **Backend API Endpoints (`/api/crm/team`)**:
+  - Implemented `team.routes.js`, `team.controller.js`, and `team.service.js` in `G-Axis-Backend/modules/crm/team/` and mounted in `server.js`.
+  - `GET /api/crm/team`: Serves paginated, searchable, status/role filtered team roster with real-time aggregated counts for assigned leads (`CrmLead`) and active deals (`CrmDeal`), plus top summary KPIs (`totalMembers`, `activeMembers`, `inactiveMembers`).
+  - `GET /api/crm/team/:id`: Returns full executive profile and live work telemetry (assigned leads, active deals, managed accounts, linked contacts, pending tasks, conversion rate %, and active pipeline ARR).
+  - `POST /api/crm/team`: Provisions new sales team members under Marcus Vance's reporting hierarchy with bcrypt-hashed credentials (`Admin@123`), unique code validation, and role assignment.
+  - `PATCH /api/crm/team/:id`: Supports editing member role, phone, and territory allocation.
+  - `POST /api/crm/team/:id/deactivate`: Deactivates a team member with safe workload reassignment (transfers open leads and active deals to another active BDE).
+  - `GET /api/crm/team/territories` & `GET /api/crm/team/export`: Territory master lookups and CSV download streaming.
+- **Frontend Dynamic Integration (`src/pages/MyTeam.jsx`)**:
+  - Replaced static mock data with dynamic API calls via [`teamService.js`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/teamService.js).
+  - Rendered top 3 KPI cards (`Total Team Members`, `Active Members`, `Inactive Members`) per FRD 11.23.
+  - Created [`AddTeamMemberModal.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/team/AddTeamMemberModal.jsx) for provisioning new team members (FRD 11.24).
+  - Enhanced [`ViewMemberDrawer.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/team/ViewMemberDrawer.jsx) with live telemetry cards, role/phone editing, safe deactivation workflow, and 1-click quick navigation deep links to `/leads`, `/deals`, `/clients`, and `/contacts` (FRD 11.25).
+  - Strict Rules Compliance: 100% flat design (Rule #13), 7px radius with 2px bottom border (Rule #20), circular borderless avatars (Rule #24), and hover tooltips for all actions (Rule #14).
+- **Build Verification**: Clean production build verified with Vite (`npm run build`) in 5.27s with 0 errors.
+
+### [23/11/2026] Enterprise Redux Architecture & Async Thunk API Calling Integration
+- **Centralized Redux Async Thunk Architecture (`createAsyncThunk`)**:
+  - Implemented the standard enterprise Redux API calling structure across `src/store/` following Senior Developer design principles.
+  - **`authSlice.js` Async Thunks**:
+    - Added `loginUser`: Dispatches asynchronous credential verification to `services/profileService.js`, managing `loading`, `error`, and `session` storage persistence through `extraReducers`.
+    - Added `loadUserProfile`: Fetches fresh authenticated employee and company profile information asynchronously.
+  - **`quotationsSlice.js` (Domain Entity Async Thunk Pattern)**:
+    - Created `quotationsSlice.js` implementing complete async API lifecycle actions: `fetchQuotationsThunk`, `approveQuotationThunk`, `rejectQuotationThunk`, and `sendQuotationThunk`.
+    - Mounted in root store [`store/index.js`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/store/index.js).
+- **Separation of Concerns**:
+  - Services (`src/services/`): Pure API transport, headers, base URLs, endpoints, and response parsing. Zero Redux dependencies.
+  - Store Slices (`src/store/slices/`): State shape, async thunks, optimistic updates, and lifecycle reducers (`pending`, `fulfilled`, `rejected`).
+  - UI Components (`src/pages/`, `src/components/`): Thin UI layer consuming state with `useSelector` and dispatching actions with `useDispatch`.
+- **Build Verification**: Clean production build verified with Vite (`npm run build`) in 4.08s with 0 errors.
+
+### [22/11/2026] Quotation Approval Workflow (FRD 11.20, 11.35, 11.36) & Profile Flow UX Hardening
+- **Quotation Approval Lifecycle & Permission Model**:
+  - Implemented the complete Quotation Approval flow per FRD Sections 11.20, 11.35, and 11.36.
+  - Who Approves: **Sales Manager** (`marcus@gitakshmi.com`) and **CRM Admin** (`admin@gitakshmi.com`).
+  - Quotation Lifecycle:
+    1. **BDE** (`sarah@gitakshmi.com`) creates a draft quotation linked to an accessible Deal & Contact and clicks "Submit for Approval".
+    2. Status advances to `pending_approval` ("Pending Approval").
+    3. **Sales Manager / Admin** logs in and sees pending quotes highlighted in the `/quotations` directory with quick Approve (Check) and Reject (X) actions, as well as on `/quotations/:id/view`.
+    4. **Approve Action**: Opens `QuotationApprovalModal` with deal and quotation totals, allowing an optional manager note. Submitting triggers `POST /crm/quotations/:id/approve` and transitions status to `approved`.
+    5. **Reject Action**: Requires a mandatory manager feedback reason (`POST /crm/quotations/:id/reject`), transitions status to `rejected`, and sends back to BDE with feedback banner for proposal revision.
+    6. **Send to Customer**: Once approved, authorized users can dispatch the quote via `POST /crm/quotations/:id/send` (transitions status to `sent`).
+- **UI Components & Strict Rules Compliance**:
+  - Created [`QuotationApprovalModal.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/quotations/QuotationApprovalModal.jsx): Strict flat design (no drop shadows, 7px radius, 2px bottom border in `stroke/80`).
+  - Enhanced [`Quotations.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/Quotations.jsx): Added quick Approve and Reject icon buttons in the Action column for pending approval items for Sales Managers and Admins.
+  - Enhanced [`QuotationForm.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/QuotationForm.jsx): Added header action buttons ("Approve Quotation", "Reject Quotation", "Send to Customer") and context status banners (Pending Review, Approved, Rejected).
+  - Enhanced [`quotationsService.js`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/services/quotationsService.js): Integrated `approveQuotation`, `rejectQuotation`, `sendQuotation`, and `fetchQuotationTimeline`.
+- **Profile & Password Update UX Hardening**:
+  - Eliminated duplicate in-form green alert boxes in [`EditProfile.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/pages/EditProfile.jsx) and [`LoginForm.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/modules/auth/LoginForm.jsx).
+  - Elevated [`ToastViewport.jsx`](file:///c:/Users/dell/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/G---AXIS-CRM/client/src/components/common/toast/ToastViewport.jsx) (`z-[9999]`) for consistent top-right notifications.
+  - Automatically clears auth session and redirects to `/login` upon successful password update.
+- **Build Verification**: Clean production build verified with Vite (`npm run build`) in 2.99s with 0 errors.
 
 ### [17/11/2026] Consolidated Router into Single `AppRoutes.jsx` File
 - **Unified Single-File Routing Architecture**:
@@ -681,3 +1166,102 @@ The React Compiler is not enabled on this template because of its impact on dev 
     - `Table/`: `DataTable`, `DataTableToolbar`, `TableContainer`, `TableFilterSelect`
     - Direct common widgets: `BarChart.jsx`, `ContactAvatarPlaceholder.jsx`, `LogoutConfirmationModal.jsx`, `MobilePageHeader.jsx`, `TopHeader.jsx`, `ViewModeToggle.jsx`
 - **100% Clean Production Build**: Verified with Vite compilation (`npm run build`) passing in 1.48s with 0 errors.
+
+### Leads API Integration (20/11/2026)
+
+- Replaced the leads page's mock list and local create/edit/status/convert behavior with authenticated calls to `/api/crm/leads`.
+- Added `src/services/leadsService.js` to map the backend lead schema and response envelope to the existing UI model. Search, stage, and source filters are sent to supported backend query parameters; priority is retained as metadata in the backend requirement field because the database has no separate priority column.
+- Added the full-page create flow at `/leads/new`, reusing the established lead form and retaining its extra fields. Added the Vite `/api` development proxy to `http://localhost:5000` to prevent frontend-origin 404 responses when the backend uses its default port.
+- Added bearer token forwarding in the shared API client. The create form requires the backend-required company name, full name, and email, and reports API save failures without leaving the page.
+- Backend fields currently persist company, full name, email, phone, source, website, industry/city IDs, and requirement text. Extra UI values without matching backend columns remain visible in the form but are not independently persisted. Document upload remains unavailable in the backend.
+- Authentication remains on the current mock frontend flow. For current API development, the shared API client uses the provided temporary bearer token when the saved frontend token is a mock; `VITE_API_TOKEN` can override it. A genuine token saved by a future auth integration takes precedence. The provided token expires on 27/11/2026 at 11:40 UTC and must be replaced after expiry.
+
+### Lead Form Scrolling and Full Record Details (20/11/2026)
+
+- Kept the full-page lead form and enabled a visible vertical scrollbar for `/leads/new` across role layouts.
+- Removed scrollbar hiding from drawer content so the complete View/Edit lead form and its fixed footer remain reachable on shorter screens.
+- View/Edit now fetches `/api/crm/leads/:id` for complete details. Added the backend requirement and expected-value fields to the form and mapped backend industry/city identifiers into selectable detail values.
+- Normalized lead codes from the API to uppercase (for example, `gg_lead_001` displays as `GG_LEAD_001`). Add, View, and Edit share the same lead form component and field layout.
+
+### Lead Create, View, and Edit Page Routes (20/11/2026)
+
+- Routed Add, View, and Edit through the shared full-page lead form at `/leads/new`, `/leads/:id/view`, and `/leads/:id/edit`; activity and comments remain drawers.
+- Removed the sticky page footer overlap so all form fields, including status, priority, requirement, and expected value, are reachable by page scrolling.
+- Expanded lead list responses with requirement, industry, city, and expected value fields. Lead creation now accepts and validates the backend-supported status field.
+- Duplicate conflicts now display the backend's specific duplicate message and, when the matching record is visible to the current user, offer a direct link to its View page.
+- View/Edit mode is derived from the lead route and clears create-form errors when navigation reuses the page component.
+- Replaced static Lead Comments data with the backend lead activity endpoints: notes load from `GET /api/crm/leads/:id` and new comments post to `POST /api/crm/leads/:id/activities` as note activities. The drawer now shows loading, empty, and API error states.
+
+### Contacts API and Full-Page Details (20/11/2026)
+
+- Replaced contact mock rows with server-backed pagination and debounced search using `GET /api/crm/contacts`; export downloads the filtered backend CSV.
+- View and Edit actions navigate to `/contacts/:id/view` and `/contacts/:id/edit` and use the detail and update endpoints in a full page, with loading, error, and save states.
+- Contact forms send only fields supported by the backend (name, designation, email, phone). Account name and primary-contact state come from API data; deal counts and avatars are not returned by this API and are shown without invented values.
+- No contact create route was added because the backend creates contacts during lead conversion and exposes no contact POST endpoint.
+
+### Application Typography Scale (20/11/2026)
+
+- Set shared Tailwind typography tokens to 90% of their default sizes at normal 100% browser zoom. This scales text consistently across dashboard, Leads, Contacts, and shared components while preserving layout spacing and browser zoom.
+# Lead Document Uploads (20/11/2026)
+
+- Lead create/edit pages accept up to 10 PNG, JPG/JPEG, or PDF documents, each no larger than 5 MB, and display selected and saved files.
+- Documents use authenticated multipart `FormData` calls; the shared API client leaves the multipart boundary header to the browser.
+- Lead detail pages load document metadata and support authenticated download/removal. Lead priority remains High, Medium, or Low and continues through the existing API requirement metadata mapping.
+
+### Shared Notifications and Lead Table (20/11/2026)
+
+- Added one app-wide toast provider and viewport for success and error messages across lead saves, stage changes, comments, and lead actions.
+- Lead stage controls now persist changes through the status API and refresh the row after confirmation.
+- Lead table columns now use deliberate widths, fixed layout, truncation with full-name tooltips, and horizontal scrolling at narrow widths to prevent name and company overlap.
+
+### Lead Conversion Page (20/11/2026)
+
+- Replaced the conversion drawer flow with the lazy-loaded `/leads/:id/convert` page and dynamically loaded lead and company summaries.
+- The form submits deal title, amount, supported deal stage, and a validated DD/MM/YYYY close date to the lead-conversion API. Product interest and lead assignment are displayed from the lead record.
+- Success and API validation failures use the shared toast provider; only qualified leads can submit conversion.
+
+### Deal Directory Table and Inline Stage Updates (21/11/2026)
+
+- Aligned the Deal list structure with the Leads table by displaying the uppercase Deal Code in its own column, followed by Deal Name and the API-backed account, owner, value, stage, close date, probability, and actions.
+- Replaced the read-only Deal stage badge with an inline stage selector. Changes use `PATCH /api/crm/deals/:id/stage`, update the row only after the API confirms the change, and show errors through the shared toast.
+- Added Leads-style header sort arrows and fixed table column sizing so Deal Name and Account remain compact, readable, and do not create excessive whitespace.
+- Sized the Deals table to its columns with horizontal scrolling when needed, and added a visible chevron to the inline stage selector.
+- Deal amount validation now accepts both Indian comma grouping (for example, `1,00,000`) and international grouping, while numeric conversion strips grouping commas before API submission.
+- Kept server-backed search, stage and owner filters, pagination, export, and the list-only view in place.
+
+### API-backed Client Account Directory (21/11/2026)
+
+- Replaced the Clients page's generated sample rows, static filters, local pagination, and alert export with authenticated `/crm/accounts` list, detail, update, and CSV export requests.
+- The directory now displays API account codes/names, resolved industry and owner labels, linked contact counts, open deal counts/values/stages, and DD/MM/YYYY creation dates. It includes the FRD account KPIs and server filters for industry and linked-contact ranges.
+- View/Edit loads authorized Account details and linked Contacts/Deals. Edit sends only supported account fields to `PATCH /crm/accounts/:id`; backend failures stay in the drawer for correction.
+- Account detail reads are deduplicated while in flight and cached briefly to prevent duplicate requests during rapid repeat opens; successful saves and directory reset invalidate the cached detail.
+- The backend list enriches its authorized, paginated account records with real industry/owner lookups and Contact/active Deal summaries. Accounts created during successful Lead Conversion are visible to their authorized creator/owner.
+- Removed the unused Clients sample-data constants to prevent static account rows from being reused.
+- Replaced the account detail drawer with lazy-loaded `/clients/:id/view` and `/clients/:id/edit` pages. The full-page flow retains API-backed editing, linked Contact/Deal summaries, and directory navigation.
+- Arranged the linked Contact and Deal summaries as side-by-side sections on wide screens and added editable GST alongside account name, industry, email, phone, and address, matching fields accepted by the Accounts API.
+- Renamed the BDE and Sales workspace entry and page title from “My Clients” to “My Accounts,” updated the Admin label to “Account Management,” and aligned the account table, search, back button, and export filename with the FRD terminology.
+- Populated the editable Industry field from the active Industry Master endpoint and fixed update validation for the lookup IDs used by the backend. Assigned BDE stays read-only because ownership reassignment is not an Accounts API operation.
+- Added authenticated Profile and Change Password flows, connected login to the tenant API with the role returned by RBAC, and added a Settings link to profile editing. Account identity, role, and work email remain read-only; name and phone are self-editable.
+### Quotations API integration (21/11/2026)
+- Replaced quotation mock rows with the tenant API collection endpoint, server-side search, product/status filters, API pagination, and loading/error states.
+- Added API response mapping and connected Draft create/edit plus approval submission to the quotation lifecycle endpoints.
+- Reworked the quotation form page to select accessible Deals and Contacts from the selected Account, collect real line-item and commercial fields, and send ISO dates while displaying `DD/MM/YYYY`.
+- Moved quotation create, view, and draft-edit workflows to dedicated flat page routes (`/quotations/new`, `/quotations/:id/view`, `/quotations/:id/edit`) per the page-based design request.
+- Added API product filtering backed by distinct quotation line-item products; the directory now fits the table to the available page width.
+### Responsive data tables (21/11/2026)
+- Updated the shared `DataTable` to scale columns to the available viewport and scroll horizontally only when the viewport is narrower than the readable column widths.
+- Kept complete cell values visible with natural wrapping; the table scrolls horizontally only on screens too narrow for its readable minimum widths.
+- Kept account, lead, deal, contact, and quotation codes on one line by allocating explicit readable code-column widths.
+- Replaced native Lead and Deal stage menus with the shared searchable dropdown control.
+- Added reusable row skeletons to API-backed tables and stat-card skeletons to Accounts and Deals while requests are pending; quotation grid mode has matching card placeholders.
+- Sized inline Lead and Deal stage selectors to their selected text so the chevron stays close to the stage label.
+- Corrected Lead and Deal stage selector width and height so long stage names remain fully visible and align with the other table cell values.
+- Widened Lead and Deal stage option menus independently of the compact selected-value control so every stage option stays on one line.
+- Kept all table header labels on one line and included header text plus sort icons when calculating each table's readable minimum width.
+
+### Password Update & Profile Redirection UX Flow (22/11/2026)
+- Enhanced password update UX in `EditProfile.jsx`: removed the awkward inline green banner and replaced it with a top toast notification via `ToastViewport` (`useToast`).
+- Automatically invalidates existing session and dispatches `logout()` on password change, securely redirecting user to `/login` with clean post-reset state.
+- Removed duplicate inline update banners inside `UpdateProfileTab` and `LoginForm` so success messages exclusively appear once in the top toast notification viewport.
+- Updated `ToastViewport.jsx` with prominent z-index (`z-[9999]`), type-based bottom borders (`border-b-success` / `border-b-alert`), and accessible dismiss controls.
+- Aligned demo credentials and role detection with backend seeded database entities (`admin@gitakshmi.com`, `marcus@gitakshmi.com`, `sarah@gitakshmi.com`).
