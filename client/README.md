@@ -15,6 +15,19 @@ The React Compiler is not enabled on this template because of its impact on dev 
 
 ## Changelog & Security Updates
 
+### [01/12/2026] Real Backend Multi-Tenant Authentication & Redux-Only User Storage
+- **Multi-Tab Login Flow (`Admin` | `Employee`)**:
+  - Updated [`LoginForm.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/modules/auth/LoginForm.jsx) to match G-Axis Suite and HRMS login screens with `Admin` (Super Admin & Organization Admin) and `Employee` tabs.
+  - Admin tab checks Super Admin first and displays the inline **Select Organization** panel (`requiresOrgSelection`) to sign in as Organization Admin when needed.
+  - Employee tab fetches active organizations from `GET /api/auth/organizations` and requires organization selection upfront.
+- **API Integration (`api.config.js`, `api.js`, `authService.js`)**:
+  - Created [`api.config.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/config/api.config.js) and [`authService.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/authService.js) integrated with backend `POST /api/auth/login`, `GET /api/auth/organizations`, and `GET /api/auth/profile`.
+  - Updated [`api.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/services/api.js) to inject `Authorization: Bearer <accessToken>` from `localStorage` and clear auth state on `401`.
+- **Strict Token-Only Storage & Dynamic API Role**:
+  - Updated [`authSlice.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/store/slices/authSlice.js) and [`authConstants.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/constants/authConstants.js) to store **only** `accessToken` in `localStorage` and remove all legacy `gcrm_role`, `gcrm_user`, `gcrm_token`, `gcrm_auth`, and `last_login_type` keys.
+  - User details, organization, products, flags (`is_super_admin`, `is_org_admin`, `is_employee`), and the dynamic `role` from the login API response are stored strictly in the Redux store.
+  - Added [`useAuth.js`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/hooks/useAuth.js), JWT hydration + `/auth/profile` sync in [`App.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/App.jsx), and `resolveCrmPanelRole` across [`AppRoutes.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/routes/AppRoutes.jsx), [`Sidebar.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/common/sidebar/Sidebar.jsx), [`TopHeader.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/components/common/header/TopHeader.jsx), and [`Dashboard.jsx`](file:///c:/Users/DELL/OneDrive%20-%20Gitakshmi%20Technologies%20Private%20Limited/Projects/G---AXIS-CRM/client/src/pages/Dashboard.jsx).
+
 ### [17/11/2026] Consolidated Router into Single `AppRoutes.jsx` File
 - **Unified Single-File Routing Architecture**:
   - Embedded `ProtectedRoute` guard and `DynamicLayout` shell resolver directly into [`AppRoutes.jsx`](file:///c:/Users/tech9/Desktop/PROJECTS/G---AXIS-CRM/client/src/routes/AppRoutes.jsx).

@@ -4,7 +4,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { USER_ROLES } from '../constants/authConstants';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 
 //===========================================================================================
 //    Lazy-Loaded Shell Layouts
@@ -56,15 +56,22 @@ const ViewLoader = () => (
 //===========================================================================================
 export const ProtectedRoute = ({ allowedRoles = null }) => {
   const location = useLocation();
-  const { isAuthenticated, role } = useSelector((state) => state.auth);
+  const auth = useSelector((state) => state.auth);
+  const { isAuthenticated, token, role } = auth;
+  const panelRole = resolveCrmPanelRole(auth);
 
   // If not authenticated, redirect to unified login
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !token) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   // If allowedRoles is specified, ensure user has appropriate clearance
-  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+  if (
+    allowedRoles &&
+    allowedRoles.length > 0 &&
+    !allowedRoles.includes(panelRole) &&
+    !allowedRoles.includes(role)
+  ) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -72,16 +79,28 @@ export const ProtectedRoute = ({ allowedRoles = null }) => {
 };
 
 //===========================================================================================
+//    PUBLIC AUTH ROUTE GUARD (Redirects authenticated users to dashboard)
+//===========================================================================================
+export const PublicAuthRoute = ({ children }) => {
+  const { isAuthenticated, token } = useSelector((state) => state.auth);
+  if (isAuthenticated && token) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+};
+
+//===========================================================================================
 //    DYNAMIC ROLE-BASED LAYOUT SHELL RESOLVER
 //===========================================================================================
 export const DynamicLayout = () => {
-  const role = useSelector((state) => state.auth?.role);
+  const auth = useSelector((state) => state.auth);
+  const panelRole = resolveCrmPanelRole(auth);
 
   return (
     <Suspense fallback={<ViewLoader />}>
-      {role === USER_ROLES.ADMIN && <AdminLayout />}
-      {role === USER_ROLES.SALES && <SalesLayout />}
-      {role !== USER_ROLES.ADMIN && role !== USER_ROLES.SALES && <BdeLayout />}
+      {panelRole === USER_ROLES.ADMIN && <AdminLayout />}
+      {panelRole === USER_ROLES.SALES && <SalesLayout />}
+      {panelRole !== USER_ROLES.ADMIN && panelRole !== USER_ROLES.SALES && <BdeLayout />}
     </Suspense>
   );
 };
@@ -96,7 +115,14 @@ export const AppRoutes = () => {
         {/* ============================================================================================================
             1. Unified Single Authentication Routes (All routed to Login)
         ============================================================================================================ */}
-        <Route path="/login" element={<Login mode="login" />} />
+        <Route
+          path="/login"
+          element={
+            <PublicAuthRoute>
+              <Login mode="login" />
+            </PublicAuthRoute>
+          }
+        />
         <Route path="/forgot-password" element={<Login mode="forgot" />} />
         <Route path="/new-password" element={<Login mode="new-password" />} />
         <Route path="/reset-password" element={<Login mode="new-password" />} />

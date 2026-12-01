@@ -7,7 +7,7 @@ import React, { useState, useMemo, memo } from 'react';
 import { useSelector } from 'react-redux';
 import { ChevronDown } from 'lucide-react';
 
-import { USER_ROLES } from '../constants/authConstants';
+import { USER_ROLES, resolveCrmPanelRole } from '../constants/authConstants';
 import { StatCard } from '../components/common/cards/StatCard';
 import { BarChart } from '../components/common/charts/BarChart';
 import { TableFilterSelect } from '../components/common/Table/TableFilterSelect';
@@ -56,7 +56,9 @@ const FILTER_OPTIONS = ['This Month', 'Last Month', 'This Quarter', 'This Year']
 //    DASHBOARD COMPONENT
 //===========================================================================================
 export const Dashboard = memo(() => {
-  const role = useSelector((state) => state.auth?.role) || USER_ROLES.ADMIN;
+  const auth = useSelector((state) => state.auth);
+  const role = resolveCrmPanelRole(auth) || USER_ROLES.ADMIN;
+  const userName = auth?.user?.name || auth?.user?.email || 'User';
 
   // Header Timeframe filter state
   const [timeFilter, setTimeFilter] = useState('This Month');
@@ -115,7 +117,7 @@ export const Dashboard = memo(() => {
           </h1>
           {role === USER_ROLES.BDE ? (
             <p className="text-xs sm:text-sm font-medium text-black-90/70 mt-0.5">
-              Welcome, <span className="font-bold text-primary">Johnson Doe</span>. Here's your ecosystem overview
+              Welcome, <span className="font-bold text-primary">{userName}</span>. Here's your ecosystem overview
             </p>
           ) : (
             <p className="text-xs sm:text-sm text-black-90/60 font-medium mt-0.5">

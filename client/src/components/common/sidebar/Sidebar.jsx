@@ -26,6 +26,7 @@ import {
   SALES_NAV_SECTIONS,
   ADMIN_NAV_SECTIONS,
 } from './SidebarNavigation';
+import { resolveCrmPanelRole } from '../../../constants/authConstants';
 
 //==================================================================================================================
 //    RE-EXPORTS
@@ -245,22 +246,19 @@ const SidebarInner = ({ role }) => {
   } = useSidebar();
 
   const location = useLocation();
-  const reduxRole = useSelector((state) => state.auth?.role);
+  const auth = useSelector((state) => state.auth);
+  const reduxPanelRole = resolveCrmPanelRole(auth);
 
-  // Dynamically resolve role: explicit prop > Redux state > route path (/admin/* vs /sales/* vs /bde/*) > session fallback
+  // Dynamically resolve role: explicit prop > Redux state > route path (/admin/* vs /sales/* vs /bde/*)
   const currentRole = React.useMemo(() => {
     if (role === 'admin' || role === 'super-admin') return 'admin';
     if (role === 'sales') return 'sales';
     if (role === 'bde') return 'bde';
-    if (reduxRole) return reduxRole;
+    if (reduxPanelRole) return reduxPanelRole;
     if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/super-admin')) return 'admin';
     if (location.pathname.startsWith('/sales')) return 'sales';
-    if (location.pathname.startsWith('/bde')) return 'bde';
-    const lastLogin = sessionStorage.getItem('last_login_type') || localStorage.getItem('gcrm_role');
-    if (lastLogin === 'admin' || lastLogin === 'super-admin') return 'admin';
-    if (lastLogin === 'sales') return 'sales';
     return 'bde';
-  }, [role, reduxRole, location.pathname]);
+  }, [role, reduxPanelRole, location.pathname]);
 
   const sections = React.useMemo(() => {
     if (currentRole === 'admin') return ADMIN_NAV_SECTIONS;

@@ -13,6 +13,7 @@ import { LogoutIcon } from '../icons/LogoutIcon';
 import { LogoutConfirmationModal } from '../modals/LogoutConfirmationModal';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import { logout } from '../../../store/slices/authSlice';
+import { USER_ROLES, resolveCrmPanelRole } from '../../../constants/authConstants';
 
 // Re-export common components for consumers
 export { NotificationBell, GlobalSearch };
@@ -22,8 +23,7 @@ export { NotificationBell, GlobalSearch };
 //    Header profile pill with dropdown menu featuring Edit Profile and Logout actions.
 //==================================================================================================================
 export const ProfileCapsule = memo(({
-  userName = 'Johnson Doe',
-  userRole = 'BDE',
+  userName = 'User',
   userAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=face',
   onProfileClick,
 }) => {
@@ -38,15 +38,15 @@ export const ProfileCapsule = memo(({
   // Close dropdown on outside click
   useClickOutside(dropdownRef, () => setIsOpen(false));
 
-  const resolvedName = auth?.user?.name || userName;
-  const resolvedRole = auth?.user?.roleLabel || auth?.user?.designation || userRole;
+  const resolvedName = auth?.user?.name || auth?.user?.email || userName;
   const resolvedAvatar = auth?.user?.avatar || userAvatar;
+  const panelRole = resolveCrmPanelRole(auth);
 
   // Determine destination paths dynamically from active route & role
   const profilePath = useMemo(() => {
-    if (auth?.role === 'admin' || location.pathname.startsWith('/admin')) return '/configuration';
+    if (panelRole === USER_ROLES.ADMIN || location.pathname.startsWith('/admin')) return '/configuration';
     return '/profile';
-  }, [auth?.role, location.pathname]);
+  }, [panelRole, location.pathname]);
 
   const handleProfileNavigation = () => {
     setIsOpen(false);
@@ -151,8 +151,8 @@ export const TopHeader = memo(({
   subtitle,
   searchPlaceholder = 'Search Tenants or Employees...',
   onSearch,
-  userName = 'Johnson Doe',
-  userRole = 'BDE',
+  userName = 'User',
+  userRole = 'User',
   userAvatar,
   notificationCount = 3,
   onProfileClick,

@@ -116,9 +116,7 @@ export const AdminLayout = () => {
         ============================================================================================================== */}
         <div className="flex-1 flex flex-col h-full min-w-0 relative z-20 transition-all duration-300 overflow-hidden select-text bg-white-100">
           
-          <TopHeader 
-            userRole="Super Admin"
-            userName="Johnson Doe"
+          <TopHeader
             onProfileClick={handleProfileClick}
             leftContent={
               headerContent ? (
