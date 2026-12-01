@@ -12,7 +12,7 @@ export const store = configureStore({
     auth: authReducer,
     quotations: quotationsReducer,
   },
-  devTools: process.env.NODE_ENV !== 'production',
+  devTools: !import.meta.env.PROD,
 });
 
 export default store;
